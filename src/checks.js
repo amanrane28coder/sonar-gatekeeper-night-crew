@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 
 const COMMAND_RE = /\b(npm\s+(?:run\s+)?([\w:-]+)|pnpm\s+(?:run\s+)?([\w:-]+)|yarn\s+(?:run\s+)?([\w:-]+))\b/g;
-const FILE_RE = /(?:`|\b)([\w./-]+\.(?:js|mjs|cjs|ts|tsx|jsx|json|md|yml|yaml))(?:`|\b)/g;
+const FILE_RE = /(?:`|\b)([\w./-]+)(?:`|\b)/g;
+const FILE_EXTENSION_RE = /\.(?:js|mjs|cjs|ts|tsx|jsx|json|md|yml|yaml)$/;
 
 export function checkReadme(root) {
   const readme = join(root, 'README.md');
@@ -23,7 +24,7 @@ export function checkReadme(root) {
   const seen = new Set();
   for (const match of text.matchAll(FILE_RE)) {
     const relative = match[1];
-    if (seen.has(relative) || relative.startsWith('http')) continue;
+    if (!FILE_EXTENSION_RE.test(relative) || seen.has(relative) || relative.startsWith('http')) continue;
     seen.add(relative);
     if (relative.includes('*') || relative.includes('{')) continue;
     const candidate = resolve(root, relative);
