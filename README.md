@@ -12,8 +12,11 @@ A restartable Node.js night crew for a repository analyzed by SonarQube Cloud. I
 npm install
 cp .env.example .env
 # Edit .env: set TARGET_REPO, SONAR_TOKEN, SONAR_PROJECT_KEY, and optionally TEST_COMMAND.
+# Optional second backlog: TARGET_REPO_2 and SONAR_PROJECT_KEY_2 (same SONAR_TOKEN).
 npm test
 npm run start
+# Scout only; no state, report, or repository changes:
+npm run dry-run
 # Long-running unattended cycles (Ctrl-C to stop):
 npm run watch
 ```
@@ -22,12 +25,12 @@ Do not commit `.env`, `state/`, `runs/`, or reports containing repository detail
 
 ## Team design and evidence boundary
 
-- **Scout** fetches `/api/issues/search` for OPEN/CONFIRMED/REOPENED issues and `/api/qualitygates/project_status`. It parses responses strictly and ranks vulnerabilities, then bugs, then remaining issues; severity and stable file/line/key ordering break ties.
+- **Scout** fetches `/api/issues/search` for OPEN/CONFIRMED/REOPENED issues and `/api/qualitygates/project_status`. It queues only issues with a Sonar effort estimate of 30 minutes or less and a safe rule class (unused imports/variables, dead code, naming, duplicated literals, missing type hints, or simple complexity smells). Security hotspots, vulnerabilities, over-effort, and unclassified rules are report-only/skipped with a logged reason. Safe issues rank gate-blocking first, then effort ascending; at most two are fixed per cycle.
 - Scout also checks target `README.md` `npm run`, `pnpm`, and `yarn` script claims against `package.json.scripts` and recognized documented source/config file paths against disk. These checks are deterministic and report their evidence.
 - **Fixer** invokes Tirion with `--mode build --access workspace --allow-network=github.com,api.github.com,sonarcloud.io --timeout 1800 --format result-json --session-id night-shift-<issue-key> --resume-existing --prompt <task>`, without shell interpolation. It logs `outcome.status` and exit code, and treats anything other than success/zero as failure. The task carries exact issue details. It pushes `night-shift/<issue-key>` and uses `gh` to reuse an open PR or create one; it never merges.
 - **Verifier/Reporter** runs tests and polls SonarQube's gate and issues APIs for the PR number. Tests pass, PR gate `OK`, and zero new issues means ready for a human to merge; the target issue closes on merge, not before. A post-merge check on main confirms and reports when it actually closes. It never merges.
 
-The Omega app registers Scout, Fixer, and Verifier/Reporter roles alongside triage-wording and report-drafting agents. Scout/Fixer/Verifier behavior is controlled by deterministic application code and the Tirion subprocess, not model decisions. Omega wording is pinned to the keyless `echo` model so unattended runs cannot accidentally make external strong-model calls. Strong-model coding work is delegated only through Tirion. Tests exercise parsing against recorded fixtures and do not call a model or live Sonar.
+Dry-run performs Scout only and prints the ranked safe queue and skip reasons without writing crew state or changing the target repository. The Omega app registers Scout, Fixer, and Verifier/Reporter roles alongside triage-wording and report-drafting agents. Scout/Fixer/Verifier behavior is controlled by deterministic application code and the Tirion subprocess, not model decisions. Omega wording is pinned to the keyless `echo` model so unattended runs cannot accidentally make external strong-model calls. Strong-model coding work is delegated only through Tirion. Tests exercise parsing against recorded fixtures and do not call a model or live Sonar.
 
 ## Durable runs and idempotency
 

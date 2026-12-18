@@ -85,7 +85,8 @@ export async function runCycle(config, { root = config.home } = {}) {
     cycle.snapshot = snapshot;
     state.issues ??= {};
     checkpoint(root, state, cycle, 'scout:complete', { issueCount: snapshot.issues.length, gate: snapshot.gate.status });
-    for (const issue of snapshot.issues) {
+    for (const skipped of snapshot.skipped ?? []) logStep(root, cycle.id, `scout:skipped:${skipped.issue.key}`, { issue: skipped.issue.key, reason: skipped.reason });
+    for (const issue of snapshot.issues.slice(0, 2)) {
       if (state.issues[issue.key]?.verdict === 'READY_TO_MERGE') {
         try {
           const pr = JSON.parse(await gh(config.targetRepo, ['pr', 'view', String(state.issues[issue.key].pullRequest), '--json', 'state,mergedAt']));

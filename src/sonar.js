@@ -14,6 +14,7 @@ export function parseIssues(payload) {
       severity: String(issue.severity ?? 'INFO').toUpperCase(),
       type: String(issue.type ?? 'CODE_SMELL').toUpperCase(),
       message: String(issue.message ?? ''),
+      effortMinutes: Number.isFinite(Number(issue.effort)) ? Number(issue.effort) : null,
       status: String(issue.status ?? 'OPEN').toUpperCase()
     };
   });
@@ -30,11 +31,26 @@ export function parseQualityGate(payload) {
   })) };
 }
 
+const SAFE_RULE_IDS = new Set(['javascript:S1128', 'javascript:S1481', 'javascript:S1144', 'javascript:S1192', 'typescript:S1128', 'typescript:S1481', 'typescript:S1144', 'typescript:S1192']);
+const SAFE_RULE_NAMES = /(?:unused|dead code|naming|duplicated literal|missing type hint|complexity)/i;
+
+export function filterSafeIssues(issues, gate) {
+  const skipped = [];
+  const safe = [];
+  for (const issue of issues) {
+    let reason = '';
+    if (issue.type === 'VULNERABILITY' || issue.type === 'SECURITY_HOTSPOT' || /security hotspot|vulnerab/i.test(issue.message)) reason = 'security finding is report-only overnight';
+    else if (issue.effortMinutes === null || issue.effortMinutes > 30) reason = 'Sonar effort estimate is missing or exceeds 30 minutes';
+    else if (!SAFE_RULE_IDS.has(issue.rule) && !SAFE_RULE_NAMES.test(`${issue.rule} ${issue.message}`)) reason = 'rule is not in the safe auto-fix classes';
+    if (reason) skipped.push({ issue, reason });
+    else safe.push({ ...issue, gateBlocking: gate?.status === 'ERROR' && ['BLOCKER', 'CRITICAL', 'MAJOR'].includes(issue.severity) });
+  }
+  safe.sort((a, b) => Number(b.gateBlocking) - Number(a.gateBlocking) || a.effortMinutes - b.effortMinutes || a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0) || a.key.localeCompare(b.key));
+  return { queue: safe, skipped };
+}
+
 export function rankIssues(issues) {
-  const priority = (issue) => issue.type === 'VULNERABILITY' ? 0 : issue.type === 'BUG' ? 1 : 2;
-  return [...issues].sort((a, b) => priority(a) - priority(b)
-    || severityRank(a.severity) - severityRank(b.severity)
-    || a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0) || a.key.localeCompare(b.key));
+  return [...issues].sort((a, b) => severityRank(a.severity) - severityRank(b.severity) || a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0) || a.key.localeCompare(b.key));
 }
 
 function severityRank(severity) {

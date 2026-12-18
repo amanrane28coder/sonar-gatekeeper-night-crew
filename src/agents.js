@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createOmega, agent } from '@future-agi/omega-sdk';
 import { InMemoryMemoryStore } from '@future-agi/omega-memory';
 import { checkReadme } from './checks.js';
-import { fetchSonarSnapshot, rankIssues } from './sonar.js';
+import { fetchSonarSnapshot, filterSafeIssues } from './sonar.js';
 
 const TRIAGE_INSTRUCTIONS = 'You may only rewrite supplied deterministic facts into concise triage wording. Never invent findings, rules, files, lines, tests, or gate results. Return a short plain-text summary.';
 const REPORT_INSTRUCTIONS = 'Draft brief report prose only from the supplied verified evidence. Do not infer or claim success without explicit test and Sonar evidence.';
@@ -21,7 +21,8 @@ export async function scout(config) {
   const [sonar, deterministic] = await Promise.all([
     fetchSonarSnapshot(config), Promise.resolve(checkReadme(config.targetRepo))
   ]);
-  return { issues: rankIssues(sonar.issues), gate: sonar.gate, deterministic };
+  const { queue, skipped } = filterSafeIssues(sonar.issues, sonar.gate);
+  return { issues: queue, skipped, gate: sonar.gate, deterministic };
 }
 
 export function issueBranch(issue) {
