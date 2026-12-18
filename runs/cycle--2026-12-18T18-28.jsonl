@@ -1,0 +1,16 @@
+{"at":"2026-12-18T18:28:03.433Z","cycleId":"cycle--2026-12-18T18-28","step":"scout:started"}
+{"at":"2026-12-18T18:28:03.960Z","cycleId":"cycle--2026-12-18T18-28","step":"scout:complete","issueCount":4,"gate":"ERROR"}
+{"at":"2026-12-18T18:28:03.960Z","cycleId":"cycle--2026-12-18T18-28","step":"scout:skipped:AaKIJzXlOnRnFuEVMq-C","issue":"AaKIJzXlOnRnFuEVMq-C","reason":"rule is not in the safe auto-fix classes"}
+{"at":"2026-12-18T18:28:03.960Z","cycleId":"cycle--2026-12-18T18-28","step":"scout:skipped:AaKIJzWXOnRnFuEVMq-B","issue":"AaKIJzWXOnRnFuEVMq-B","reason":"rule is not in the safe auto-fix classes"}
+{"at":"2026-12-18T18:28:03.960Z","cycleId":"cycle--2026-12-18T18-28","step":"scout:skipped:AaKIJzXpOnRnFuEVMq-D","issue":"AaKIJzXpOnRnFuEVMq-D","reason":"rule is not in the safe auto-fix classes"}
+{"at":"2026-12-18T18:28:03.960Z","cycleId":"cycle--2026-12-18T18-28","step":"scout:skipped:AaKIGe6CySPh-vWxpy0M","issue":"AaKIGe6CySPh-vWxpy0M","reason":"security finding is report-only overnight"}
+{"at":"2026-12-18T18:28:03.960Z","cycleId":"cycle--2026-12-18T18-28","step":"scout:skipped:AaKIGe6CySPh-vWxpy0N","issue":"AaKIGe6CySPh-vWxpy0N","reason":"security finding is report-only overnight"}
+{"at":"2026-12-18T18:28:05.087Z","cycleId":"cycle--2026-12-18T18-28","step":"babysitter:1:poll","attempt":1,"status":"OK"}
+{"at":"2026-12-18T18:28:05.088Z","cycleId":"cycle--2026-12-18T18-28","step":"babysitter:1:ready_to_merge","gate":"OK","zeroNewIssues":true}
+{"at":"2026-12-18T18:28:05.549Z","cycleId":"cycle--2026-12-18T18-28","step":"babysitter:2:poll","attempt":1,"status":"OK"}
+{"at":"2026-12-18T18:28:05.549Z","cycleId":"cycle--2026-12-18T18-28","step":"babysitter:2:ready_to_merge","gate":"OK","zeroNewIssues":true}
+{"at":"2026-12-18T18:28:05.716Z","cycleId":"cycle--2026-12-18T18-28","step":"babysitter:3:poll","attempt":1,"status":"OK"}
+{"at":"2026-12-18T18:28:05.717Z","cycleId":"cycle--2026-12-18T18-28","step":"babysitter:3:ready_to_merge","gate":"OK","zeroNewIssues":true}
+{"at":"2026-12-18T18:28:06.207Z","cycleId":"cycle--2026-12-18T18-28","step":"babysitter:4:poll","attempt":1,"status":"OK"}
+{"at":"2026-12-18T18:28:06.207Z","cycleId":"cycle--2026-12-18T18-28","step":"babysitter:4:ready_to_merge","gate":"OK","zeroNewIssues":true}
+{"at":"2026-12-18T18:28:06.211Z","cycleId":"cycle--2026-12-18T18-28","step":"complete","reportPath":"/Users/amanavinashrane/night-shift/reports/2026-12-18T18-28-03-425Z-cycle--2026-12-18T18-28.md"}
