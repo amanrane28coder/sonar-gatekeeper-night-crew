@@ -33,6 +33,12 @@ export async function ensureFixBranch(repo, baseBranch, branch, stableId) {
   void stableId;
 }
 
+export async function checkoutBase(repo, baseBranch) {
+  if (await git(repo, ['status', '--porcelain'])) await git(repo, ['checkout', '--', '.']);
+  const current = await git(repo, ['branch', '--show-current']);
+  if (current !== baseBranch) await git(repo, ['switch', baseBranch]);
+}
+
 export async function runTests(config) {
   const commands = config.testCommand.split(/\s*&&\s*/).filter(Boolean);
   const evidence = [];

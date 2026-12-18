@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkReadme } from './checks.js';
 import { scout, runTirion, issueBranch, verifier } from './agents.js';
-import { ensureFixBranch, git, gh, runTests } from './git.js';
+import { ensureFixBranch, git, gh, runTests, checkoutBase } from './git.js';
 import { checkpoint, ensureCrewDirs, logStep, readState, stableId } from './state.js';
 import { writeMorningReport } from './report.js';
 
@@ -26,7 +26,7 @@ export function assessIncompleteFix({ changedFiles, diffBytes, targetFile }) {
   return changedFiles.length > 0 && changedFiles.length <= 3 && changedFiles.every((file) => file === targetFile || file.startsWith('test/')) && diffBytes <= 12000;
 }
 
-async function executeIssue(config, root, state, cycle, issue) {
+async function executeIssueWork(config, root, state, cycle, issue) {
   cycle.results ??= {};
   const branch = issueBranch(issue);
   const actionId = stableId(config.projectKey, issue.key, issue.rule, issue.file, issue.line);
@@ -70,7 +70,11 @@ async function executeIssue(config, root, state, cycle, issue) {
   }
   const test = await runTests(config);
   checkpoint(root, state, cycle, `verifier:${issue.key}:tests`, { results: { ...cycle.results, [issue.key]: { actionId, branch, test } } });
-  if (!test.passed) throw new Error(`Tests failed on ${branch}; see run log for command output`);
+  if (!test.passed) {
+    const tails = test.evidence.map(({ command, stdout = '', stderr = '' }) => ({ command, stdout: stdout.slice(-4000), stderr: stderr.slice(-4000) }));
+    logStep(root, cycle.id, `fixer:${issue.key}:test-failed`, { branch, tails });
+    throw new Error(`Tests failed on ${branch}; see run log for command output`);
+  }
   const changed = await git(config.targetRepo, ['status', '--porcelain']);
   if (changed) {
     await git(config.targetRepo, ['add', '-A']);
@@ -99,6 +103,14 @@ async function executeIssue(config, root, state, cycle, issue) {
   if (verdict === 'READY_TO_MERGE') state.issues[issue.key] = { actionId, branch, pullRequest: prNumber, verdict, verifiedAt: new Date().toISOString() };
   checkpoint(root, state, cycle, `verifier:${issue.key}:${verdict.toLowerCase()}`, { results: cycle.results });
   if (verdict !== 'READY_TO_MERGE') throw new Error(`PR verification rejected ${issue.key}: gate=${snapshot.gate.status}, zeroNewIssues=${!stillOpen}`);
+}
+
+async function executeIssue(config, root, state, cycle, issue) {
+  try {
+    await executeIssueWork(config, root, state, cycle, issue);
+  } finally {
+    await checkoutBase(config.targetRepo, config.baseBranch);
+  }
 }
 
 export async function runCycle(config, { root = config.home } = {}) {

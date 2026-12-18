@@ -45,6 +45,20 @@ export function issueBranch(issue) {
   return `night-shift/${safe}`;
 }
 
+export function parseTirionResult(stdout) {
+  try {
+    const result = JSON.parse(stdout);
+    const outcome = result.outcome ?? {};
+    return {
+      outcomeStatus: outcome.status ?? 'invalid-result-json',
+      finalText: result.final_text ?? outcome.final_text ?? null,
+      stopReason: result.stop_reason ?? outcome.stop_reason ?? null
+    };
+  } catch {
+    return { outcomeStatus: 'invalid-result-json', finalText: null, stopReason: null };
+  }
+}
+
 export function runTirion(config, issue, branch) {
   if (!issue.file || !issue.line) throw new Error(`Issue ${issue.key} has no exact file:line; refusing an unbounded Tirion task`);
   const prompt = [
@@ -55,8 +69,8 @@ export function runTirion(config, issue, branch) {
     'Run no claims; the independent verifier will run tests and query SonarQube.'
   ].join('\n');
   return new Promise((resolve, reject) => {
-    const sessionId = `night-shift-${issue.key.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`;
-    const child = spawn(config.tirionBin, ['--mode', 'build', '--access', 'workspace', '--allow-network=github.com,api.github.com,sonarcloud.io', '--timeout', '1800', '--format', 'result-json', '--session-id', sessionId, '--resume-existing', '--prompt', prompt], {
+    const sessionId = `night-shift-${issue.key.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}-${Date.now()}`;
+    const child = spawn(config.tirionBin, ['--mode', 'build', '--access', 'workspace', '--allow-network=github.com,api.github.com,sonarcloud.io', '--timeout', '1800', '--format', 'result-json', '--session-id', sessionId, '--prompt', prompt], {
       cwd: config.targetRepo, shell: false, stdio: ['ignore', 'pipe', 'pipe'],
       env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TERM: process.env.TERM ?? '' }
     });
@@ -65,9 +79,7 @@ export function runTirion(config, issue, branch) {
     child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
     child.once('error', reject);
     child.once('close', (code) => {
-      let outcome;
-      try { outcome = JSON.parse(stdout).outcome; } catch { outcome = null; }
-      resolve({ code, stdout, stderr, outcomeStatus: outcome?.status ?? 'invalid-result-json', finalText: outcome?.final_text ?? null, stopReason: outcome?.stop_reason ?? null });
+      resolve({ code, stdout, stderr, ...parseTirionResult(stdout) });
     });
   });
 }
