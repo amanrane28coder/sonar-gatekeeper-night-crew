@@ -1,3 +1,21 @@
+function parseEffortMinutes(effort) {
+  if (typeof effort === 'number') return Number.isFinite(effort) ? effort : null;
+  if (typeof effort !== 'string') return null;
+  const value = effort.trim();
+  if (!value) return null;
+  if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value);
+  const units = { d: 8 * 60, h: 60, min: 1 };
+  const pattern = /(\d+(?:\.\d+)?)(min|h|d)/gy;
+  let minutes = 0;
+  let position = 0;
+  let match;
+  while ((match = pattern.exec(value)) !== null) {
+    minutes += Number(match[1]) * units[match[2]];
+    position = pattern.lastIndex;
+  }
+  return position === value.length && position > 0 && Number.isFinite(minutes) ? minutes : null;
+}
+
 export function parseIssues(payload) {
   if (!payload || !Array.isArray(payload.issues)) throw new TypeError('Sonar response must contain an issues array');
   return payload.issues.map((issue) => {
@@ -14,7 +32,7 @@ export function parseIssues(payload) {
       severity: String(issue.severity ?? 'INFO').toUpperCase(),
       type: String(issue.type ?? 'CODE_SMELL').toUpperCase(),
       message: String(issue.message ?? ''),
-      effortMinutes: Number.isFinite(Number(issue.effort)) ? Number(issue.effort) : null,
+      effortMinutes: parseEffortMinutes(issue.effort),
       status: String(issue.status ?? 'OPEN').toUpperCase()
     };
   });
@@ -32,16 +50,17 @@ export function parseQualityGate(payload) {
 }
 
 const SAFE_RULE_IDS = new Set(['javascript:S1128', 'javascript:S1481', 'javascript:S1144', 'javascript:S1192', 'typescript:S1128', 'typescript:S1481', 'typescript:S1144', 'typescript:S1192']);
+const TEST_GUARDED_RULE_IDS = new Set(['javascript:S8786']);
 const SAFE_RULE_NAMES = /(?:unused|dead code|naming|duplicated literal|missing type hint|complexity)/i;
 
-export function filterSafeIssues(issues, gate) {
+export function filterSafeIssues(issues, gate, { hasTests = false } = {}) {
   const skipped = [];
   const safe = [];
   for (const issue of issues) {
     let reason = '';
     if (issue.type === 'VULNERABILITY' || issue.type === 'SECURITY_HOTSPOT' || /security hotspot|vulnerab/i.test(issue.message)) reason = 'security finding is report-only overnight';
     else if (issue.effortMinutes === null || issue.effortMinutes > 30) reason = 'Sonar effort estimate is missing or exceeds 30 minutes';
-    else if (!SAFE_RULE_IDS.has(issue.rule) && !SAFE_RULE_NAMES.test(`${issue.rule} ${issue.message}`)) reason = 'rule is not in the safe auto-fix classes';
+    else if (!SAFE_RULE_IDS.has(issue.rule) && !(hasTests && TEST_GUARDED_RULE_IDS.has(issue.rule)) && !SAFE_RULE_NAMES.test(`${issue.rule} ${issue.message}`)) reason = 'rule is not in the safe auto-fix classes';
     if (reason) skipped.push({ issue, reason });
     else safe.push({ ...issue, gateBlocking: gate?.status === 'ERROR' && ['BLOCKER', 'CRITICAL', 'MAJOR'].includes(issue.severity) });
   }

@@ -1,8 +1,10 @@
 {
-  "total": 3,
+  "total": 5,
   "issues": [
     { "key": "VULN-1", "rule": "javascript:S3649", "component": "org_app:src/db.js", "line": 12, "severity": "CRITICAL", "type": "VULNERABILITY", "message": "Unsafe query", "status": "OPEN" },
-    { "key": "BUG-1", "rule": "javascript:S2259", "component": "org_app:src/a.js", "line": 8, "severity": "MAJOR", "type": "BUG", "message": "Possible null", "status": "OPEN" },
-    { "key": "SMELL-1", "rule": "javascript:S1192", "component": "org_app:src/a.js", "severity": "MINOR", "type": "CODE_SMELL", "status": "REOPENED" }
+    { "key": "BUG-1", "rule": "javascript:S2259", "component": "org_app:src/a.js", "line": 8, "severity": "MAJOR", "type": "BUG", "message": "Possible null", "effort": "20min", "status": "OPEN" },
+    { "key": "SMELL-1", "rule": "javascript:S1192", "component": "org_app:src/a.js", "severity": "MINOR", "type": "CODE_SMELL", "effort": "1h30min", "status": "REOPENED" },
+    { "key": "REGEX-1", "rule": "javascript:S8786", "component": "org_app:src/regex.js", "line": 4, "severity": "MAJOR", "type": "CODE_SMELL", "message": "Simplify this regular expression", "effort": "10min", "status": "OPEN" },
+    { "key": "LOOP-1", "rule": "javascript:S2189", "component": "org_app:src/crew.js", "line": 123, "severity": "MAJOR", "type": "BUG", "message": "Loop invariant", "effort": "10min", "status": "OPEN" }
   ]
 }

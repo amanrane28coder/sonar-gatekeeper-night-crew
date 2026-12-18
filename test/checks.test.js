@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkReadme } from '../src/checks.js';
+import { watch } from '../src/crew.js';
 
 const fixtureRepo = (readme) => {
   const root = mkdtempSync(join(tmpdir(), 'omega-night-crew-'));
@@ -20,6 +21,13 @@ test('checks README npm scripts and documented file paths against disk', () => {
     const { findings } = checkReadme(root);
     assert.deepEqual(findings.map((finding) => [finding.kind, finding.ok]), [['command', true], ['file', true], ['file', false]]);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('watch exits immediately when its stop signal is already aborted', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'omega-watch-'));
+  try {
+    await watch({ home, intervalMs: 60_000, stopSignal: AbortSignal.abort() });
+  } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
 test('reports undocumented npm scripts and paths that escape the repository', () => {

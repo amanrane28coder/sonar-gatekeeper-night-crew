@@ -120,10 +120,14 @@ export async function runCycle(config, { root = config.home } = {}) {
 
 export async function watch(config) {
   mkdirSync(config.home, { recursive: true });
-  for (;;) {
+  while (!config.stopSignal?.aborted) {
     try { await runCycle(config); }
     catch (error) { logStep(config.home, stableId('watch', Date.now()), 'cycle-failure', { error: error.message }); }
-    await new Promise((resolve) => setTimeout(resolve, config.intervalMs));
+    if (config.stopSignal?.aborted) break;
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, config.intervalMs);
+      config.stopSignal?.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+    });
   }
 }
 

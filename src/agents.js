@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { createOmega, agent } from '@future-agi/omega-sdk';
 import { InMemoryMemoryStore } from '@future-agi/omega-memory';
 import { checkReadme } from './checks.js';
@@ -17,11 +19,24 @@ export function createWordingAgents(model = 'echo') {
   ], memory: new InMemoryMemoryStore({ lexical: true }), defaultAgent: 'triage-wording' });
 }
 
+function targetHasTests(root) {
+  const pending = [root];
+  while (pending.length) {
+    const directory = pending.pop();
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (!['.git', 'node_modules', 'dist', 'coverage'].includes(entry.name)) pending.push(join(directory, entry.name));
+      } else if (/(?:^|[./_-])test(?:[./_-]|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(entry.name)) return true;
+    }
+  }
+  return false;
+}
+
 export async function scout(config) {
   const [sonar, deterministic] = await Promise.all([
     fetchSonarSnapshot(config), Promise.resolve(checkReadme(config.targetRepo))
   ]);
-  const { queue, skipped } = filterSafeIssues(sonar.issues, sonar.gate);
+  const { queue, skipped } = filterSafeIssues(sonar.issues, sonar.gate, { hasTests: targetHasTests(config.targetRepo) });
   return { issues: queue, skipped, gate: sonar.gate, deterministic };
 }
 

@@ -6,5 +6,6 @@ This repository's main build tool is Tirion. The project history available in th
 |---|---|---|
 | Workspace build (session details unavailable) | Implement the Night Shift hackathon crew: deterministic Sonar issue triage, bounded Tirion fixes, PR verification, checkpoints, reports, and tests. | Node.js crew, Sonar/GitHub integrations, safe-issue filter, checkpointed cycle, and test fixtures. |
 | Current refinement | Make public Sonar auth optional, committable run/report artifacts, richer report output, and judge reproduction documentation. | Changes in this checkout; no transcript available. |
+| Safe triage and loop termination | Add test-guarded JavaScript S8786 safe triage while keeping S2189 behavior bugs and vulnerabilities outside automatic safe classes; correct watch-loop termination. | Added S8786 eligibility only for targets containing tests, documented the tests-plus-Sonar-PR-gate rationale, and added fixtures/tests proving S2189 is excluded. The watch loop now terminates when its optional AbortSignal is aborted while preserving periodic cycles otherwise; a test proves an already-aborted signal returns without entering another cycle. |
 
 Tirion is the main build tool. See README for disclosure of additional research/orchestration tools; none are claimed unless actually used and documented by the maintainers.
