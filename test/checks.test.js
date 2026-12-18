@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runSetup } from '../src/git.js';
 import { checkReadme } from '../src/checks.js';
 import { watch, assessIncompleteFix } from '../src/crew.js';
 import fixerFixtures from './fixtures/fixer-outcomes.json' with { type: 'json' };
@@ -15,6 +16,27 @@ const fixtureRepo = (readme) => {
   writeFileSync(join(root, 'src', 'index.js'), '');
   return root;
 };
+
+test('sets up locked target dependencies once through npm ci without scripts', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'omega-setup-'));
+  const bin = join(root, 'bin');
+  const target = join(root, 'target');
+  mkdirSync(bin); mkdirSync(target);
+  writeFileSync(join(target, 'package.json'), '{}');
+  writeFileSync(join(target, 'package-lock.json'), '{}');
+  const record = join(root, 'args');
+  const npm = join(bin, 'npm');
+  writeFileSync(npm, `#!/bin/sh\nprintf '%s\\n' "$*" > '${record}'\nmkdir -p node_modules\n`);
+  chmodSync(npm, 0o755);
+  const previousPath = process.env.PATH;
+  process.env.PATH = `${bin}:${previousPath ?? ''}`;
+  try {
+    const result = await runSetup({ targetRepo: target });
+    assert.equal(result.passed, true);
+    assert.equal((await import('node:fs')).readFileSync(record, 'utf8').trim(), 'ci --ignore-scripts');
+    assert.deepEqual(await runSetup({ targetRepo: target }), { skipped: true, reason: 'dependencies already installed or no npm manifest' });
+  } finally { process.env.PATH = previousPath; rmSync(root, { recursive: true, force: true }); }
+});
 
 test('classifies incomplete Tirion fixtures by bounded diff presence', () => {
   for (const fixture of fixerFixtures) {

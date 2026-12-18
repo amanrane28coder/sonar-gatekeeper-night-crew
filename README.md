@@ -40,7 +40,7 @@ Dry-run performs Scout only and prints the ranked safe queue and skip reasons wi
 
 ## Configuration
 
-See `.env.example`. `TEST_COMMAND` may contain one command or multiple commands separated by `&&`; each is launched without a shell, and only a successful exit counts. Set it to your actual test suite (for example `npm test`). Avoid shell metacharacters and wrapper commands. SonarQube Cloud PR analysis must be available through the API; missing PR status or an unqueryable PR is a failure, not a guessed pass.
+See `.env.example`. Before the first test or Tirion fix in each cycle, the crew checks the target dependencies. If `node_modules` is missing, it runs `npm ci --ignore-scripts` when a lockfile exists, otherwise `npm install --ignore-scripts` when `package.json` exists. Setup runs once per cycle and is recorded as `setup:deps`; install scripts are never run. `SETUP_COMMAND` optionally overrides this automatic setup with one command or commands separated by `&&`; npm `ci`/`install` commands are forced to include `--ignore-scripts`. `TEST_COMMAND` may contain one command or multiple commands separated by `&&`; each is launched without a shell, and only a successful exit counts. Set it to your actual test suite (for example `npm test`). Avoid shell metacharacters and wrapper commands. SonarQube Cloud PR analysis must be available through the API; missing PR status or an unqueryable PR is a failure, not a guessed pass.
 
 ## Judge reproduction and tool disclosure
 

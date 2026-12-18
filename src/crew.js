@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkReadme } from './checks.js';
 import { scout, runTirion, issueBranch, verifier } from './agents.js';
-import { ensureFixBranch, git, gh, runTests, checkoutBase } from './git.js';
+import { ensureFixBranch, git, gh, runTests, runSetup, checkoutBase } from './git.js';
 import { checkpoint, ensureCrewDirs, logStep, readState, stableId } from './state.js';
 import { writeMorningReport } from './report.js';
 
@@ -17,7 +17,7 @@ export function loadConfig(env = process.env) {
     targetRepo, sonarToken, projectKey,
     sonarUrl: (env.SONAR_HOST_URL ?? 'https://sonarcloud.io').replace(/\/$/, ''),
     baseBranch: env.TARGET_BASE_BRANCH ?? 'main', tirionBin: env.TIRION_BIN ?? 'tirion',
-    model: 'echo', intervalMs: number, testCommand: env.TEST_COMMAND ?? 'npm test',
+    model: 'echo', intervalMs: number, testCommand: env.TEST_COMMAND ?? 'npm test', setupCommand: env.SETUP_COMMAND ?? '',
     home: env.CREW_HOME ?? process.cwd()
   };
 }
@@ -127,6 +127,16 @@ export async function runCycle(config, { root = config.home } = {}) {
     state.issues ??= {};
     checkpoint(root, state, cycle, 'scout:complete', { issueCount: snapshot.issues.length, gate: snapshot.gate.status });
     for (const skipped of snapshot.skipped ?? []) logStep(root, cycle.id, `scout:skipped:${skipped.issue.key}`, { issue: skipped.issue.key, reason: skipped.reason });
+    let setupDone = false;
+    const setupDependencies = async () => {
+      if (setupDone || cycle.setupDeps) return cycle.setupDeps;
+      setupDone = true;
+      const result = await runSetup(config);
+      cycle.setupDeps = result;
+      logStep(root, cycle.id, 'setup:deps', result);
+      if (!result.skipped && !result.passed) throw new Error('Target dependency setup failed; see setup:deps log');
+      return result;
+    };
     for (const issue of snapshot.issues.slice(0, 2)) {
       if (state.issues[issue.key]?.verdict === 'READY_TO_MERGE') {
         try {
@@ -143,7 +153,7 @@ export async function runCycle(config, { root = config.home } = {}) {
         if (cycle.results[issue.key]?.verdict === 'READY_TO_MERGE' || state.issues[issue.key]?.verdict === 'READY_TO_MERGE') continue;
       }
       if (cycle.results[issue.key]?.verdict === 'READY_TO_MERGE') continue;
-      try { await executeIssue(config, root, state, cycle, issue); }
+      try { await setupDependencies(); await executeIssue(config, root, state, cycle, issue); }
       catch (error) {
         cycle.failures.push({ issue: issue.key, error: error.message });
         checkpoint(root, state, cycle, `fixer:${issue.key}:failed`, { failures: cycle.failures });
