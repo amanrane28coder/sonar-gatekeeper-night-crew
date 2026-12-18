@@ -1,0 +1,47 @@
+# Omega SonarQube Night Crew
+
+A restartable Node.js night crew for a repository analyzed by SonarQube Cloud. It polls every 30 minutes by default, ranks real SonarQube findings deterministically, checks README claims against the target repository, and delegates narrow repairs to the local Tirion CLI. It opens or reuses a pull request for each fix and **never merges** it.
+
+## Requirements and setup
+
+- Node.js 22.18+ (Omega's published runtime and its stores require this range).
+- Git available and authenticated for the target repository's origin.
+- A target repo connected to SonarQube Cloud, a Sonar token with project read access, and the Tirion CLI on PATH.
+
+```sh
+npm install
+cp .env.example .env
+# Edit .env: set TARGET_REPO, SONAR_TOKEN, SONAR_PROJECT_KEY, and optionally TEST_COMMAND.
+npm test
+npm run start
+# Long-running unattended cycles (Ctrl-C to stop):
+npm run watch
+```
+
+Do not commit `.env`, `state/`, `runs/`, or reports containing repository details. Keep credentials in a secret manager for a service deployment. Provide a clean working tree on `TARGET_BASE_BRANCH` (default `main`) with an `origin` remote. The crew refuses switching away from uncommitted changes. It creates `night-shift/<issue-key>` branches, commits only issue-specific edits, pushes them and opens (or reuses) one PR to `main`.
+
+## Team design and evidence boundary
+
+- **Scout** fetches `/api/issues/search` for OPEN/CONFIRMED/REOPENED issues and `/api/qualitygates/project_status`. It parses responses strictly and ranks vulnerabilities, then bugs, then remaining issues; severity and stable file/line/key ordering break ties.
+- Scout also checks target `README.md` `npm run`, `pnpm`, and `yarn` script claims against `package.json.scripts` and recognized documented source/config file paths against disk. These checks are deterministic and report their evidence.
+- **Fixer** invokes Tirion with `--mode build --access workspace --allow-network=github.com,api.github.com,sonarcloud.io --timeout 1800 --format result-json --session-id night-shift-<issue-key> --resume-existing --prompt <task>`, without shell interpolation. It logs `outcome.status` and exit code, and treats anything other than success/zero as failure. The task carries exact issue details. It pushes `night-shift/<issue-key>` and uses `gh` to reuse an open PR or create one; it never merges.
+- **Verifier/Reporter** runs tests and polls SonarQube's gate and issues APIs for the PR number. Tests pass, PR gate `OK`, and zero new issues means ready for a human to merge; the target issue closes on merge, not before. A post-merge check on main confirms and reports when it actually closes. It never merges.
+
+The Omega app registers Scout, Fixer, and Verifier/Reporter roles alongside triage-wording and report-drafting agents. Scout/Fixer/Verifier behavior is controlled by deterministic application code and the Tirion subprocess, not model decisions. Omega wording is pinned to the keyless `echo` model so unattended runs cannot accidentally make external strong-model calls. Strong-model coding work is delegated only through Tirion. Tests exercise parsing against recorded fixtures and do not call a model or live Sonar.
+
+## Durable runs and idempotency
+
+`state/crew.json` stores each cycle's phase and issue results plus already-verified issue IDs using atomic temp-file replacement. The cycle checkpoint is saved after each agent/issue step; `runs/<cycle>.jsonl` records timestamped transitions and action IDs. Completed issues in a resumed cycle are skipped. The issue-derived branch and stable action ID make pushes repeatable; existing work and an existing open PR are reused on resume, preventing duplicate PR creation. Reports are written under `reports/`.
+
+`npm run watch` waits 30 minutes between cycles by default. Override with `CYCLE_INTERVAL_MS` (minimum 60 seconds). A stable cycle ID is based on the UTC minute, so a process restart within that minute resumes the unfinished cycle. After six hours, the process continues to poll; operational deployments should still supervise/restart the process and preserve its `CREW_HOME` directory.
+
+## Configuration
+
+See `.env.example`. `TEST_COMMAND` may contain one command or multiple commands separated by `&&`; each is launched without a shell, and only a successful exit counts. Set it to your actual test suite (for example `npm test`). Avoid shell metacharacters and wrapper commands. SonarQube Cloud PR analysis must be available through the API; missing PR status or an unqueryable PR is a failure, not a guessed pass.
+
+## Scope / operational caveats
+
+- This is a generic crew; it cannot be connected to a target project until `.env` is configured.
+- SonarCloud reports PR analysis after automatic analysis completes; the verifier polls for a gate response for up to 15 minutes. Configure automatic analysis for the target repository.
+- A killed Tirion process is checkpointed as in-progress. On restart, an existing issue-specific change is reused; if no changes were written, the task can be retried. External VCS updates use stable branches and repeatable pushes; no side-effect can guarantee exactly-once behavior across arbitrary remote outages, so logs record each attempt.
+- The crew does not claim overall gate success from a Scout baseline gate. Only a verifier pass for the relevant branch is a fix acceptance.

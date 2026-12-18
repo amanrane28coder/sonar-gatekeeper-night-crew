@@ -1,0 +1,9 @@
+{
+  "projectStatus": {
+    "status": "ERROR",
+    "conditions": [
+      { "metric": "new_security_rating", "status": "ERROR", "actualValue": "5", "errorThreshold": "1" },
+      { "metric": "new_bugs", "status": "OK", "actualValue": "0", "errorThreshold": "0" }
+    ]
+  }
+}

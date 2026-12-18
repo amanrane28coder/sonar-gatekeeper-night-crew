@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { checkReadme } from '../src/checks.js';
+
+const fixtureRepo = (readme) => {
+  const root = mkdtempSync(join(tmpdir(), 'omega-night-crew-'));
+  mkdirSync(join(root, 'src'));
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
+  writeFileSync(join(root, 'README.md'), readme);
+  writeFileSync(join(root, 'src', 'index.js'), '');
+  return root;
+};
+
+test('checks README npm scripts and documented file paths against disk', () => {
+  const root = fixtureRepo('# Demo\nRun `npm run test`. See `src/index.js` and `src/missing.js`.\n');
+  try {
+    const { findings } = checkReadme(root);
+    assert.deepEqual(findings.map((finding) => [finding.kind, finding.ok]), [['command', true], ['file', true], ['file', false]]);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('reports undocumented npm scripts and paths that escape the repository', () => {
+  const root = fixtureRepo('Run `npm run build`. See `../outside.js`.\n');
+  try {
+    const { findings } = checkReadme(root);
+    const command = findings.find((finding) => finding.kind === 'command');
+    const escapedPath = findings.find((finding) => finding.value === '../outside.js');
+    assert.equal(command.ok, false);
+    assert.match(command.evidence, /does not contain build/);
+    assert.equal(escapedPath.ok, false);
+    assert.match(escapedPath.evidence, /escapes/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

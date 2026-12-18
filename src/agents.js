@@ -1,0 +1,59 @@
+import { spawn } from 'node:child_process';
+import { createOmega, agent } from '@future-agi/omega-sdk';
+import { InMemoryMemoryStore } from '@future-agi/omega-memory';
+import { checkReadme } from './checks.js';
+import { fetchSonarSnapshot, rankIssues } from './sonar.js';
+
+const TRIAGE_INSTRUCTIONS = 'You may only rewrite supplied deterministic facts into concise triage wording. Never invent findings, rules, files, lines, tests, or gate results. Return a short plain-text summary.';
+const REPORT_INSTRUCTIONS = 'Draft brief report prose only from the supplied verified evidence. Do not infer or claim success without explicit test and Sonar evidence.';
+
+export function createWordingAgents(model = 'echo') {
+  return createOmega({ agents: [
+    agent({ id: 'scout', name: 'Scout', instructions: 'Collect evidence only through the deterministic SonarQube API client and README checks. Never infer findings.', model: 'echo', tools: [] }),
+    agent({ id: 'fixer', name: 'Fixer', instructions: 'Delegate only bounded Sonar issue repairs to the Tirion CLI worker; never merge.', model: 'echo', tools: [] }),
+    agent({ id: 'verifier-reporter', name: 'Verifier/Reporter', instructions: 'Accept only deterministic test and Sonar API evidence; write honest reports.', model: 'echo', tools: [] }),
+    agent({ id: 'triage-wording', name: 'Triage wording', instructions: TRIAGE_INSTRUCTIONS, model, tools: [] }),
+    agent({ id: 'report-drafting', name: 'Report drafting', instructions: REPORT_INSTRUCTIONS, model, tools: [] })
+  ], memory: new InMemoryMemoryStore({ lexical: true }), defaultAgent: 'triage-wording' });
+}
+
+export async function scout(config) {
+  const [sonar, deterministic] = await Promise.all([
+    fetchSonarSnapshot(config), Promise.resolve(checkReadme(config.targetRepo))
+  ]);
+  return { issues: rankIssues(sonar.issues), gate: sonar.gate, deterministic };
+}
+
+export function issueBranch(issue) {
+  const safe = issue.key.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
+  return `night-shift/${safe}`;
+}
+
+export function runTirion(config, issue, branch) {
+  if (!issue.file || !issue.line) throw new Error(`Issue ${issue.key} has no exact file:line; refusing an unbounded Tirion task`);
+  const prompt = [
+    `Fix exactly SonarQube issue ${issue.key}.`, `Rule: ${issue.rule}.`, `Location: ${issue.file}:${issue.line}.`,
+    `Observed message: ${issue.message || '(no message supplied by Sonar)'}.`,
+    `Work only on branch ${branch}. Keep the change limited to this issue and the smallest necessary tests.`,
+    `Do not merge, change branches other than ${branch}, or edit unrelated files.`,
+    'Run no claims; the independent verifier will run tests and query SonarQube.'
+  ].join('\n');
+  return new Promise((resolve, reject) => {
+    const sessionId = `night-shift-${issue.key.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`;
+    const child = spawn(config.tirionBin, ['--mode', 'build', '--access', 'workspace', '--allow-network=github.com,api.github.com,sonarcloud.io', '--timeout', '1800', '--format', 'result-json', '--session-id', sessionId, '--resume-existing', '--prompt', prompt], {
+      cwd: config.targetRepo, shell: false, stdio: ['ignore', 'pipe', 'pipe'],
+      env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', TERM: process.env.TERM ?? '' }
+    });
+    let stdout = ''; let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+    child.once('error', reject);
+    child.once('close', (code) => {
+      let outcome;
+      try { outcome = JSON.parse(stdout).outcome; } catch { outcome = null; }
+      resolve({ code, stdout, stderr, outcomeStatus: outcome?.status ?? 'invalid-result-json' });
+    });
+  });
+}
+
+export const verifier = (config, branch) => fetchSonarSnapshot(config, branch);
