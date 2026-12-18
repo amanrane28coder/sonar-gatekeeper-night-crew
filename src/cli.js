@@ -5,8 +5,12 @@ import { createWordingAgents } from './agents.js';
 function loadEnvFile() {
   try {
     for (const line of readFileSync('.env', 'utf8').split(/\r?\n/)) {
-      const match = line.match(/^\s*([A-Za-z_][\w]*)\s*=\s*(.*?)\s*$/);
-      if (match && process.env[match[1]] === undefined) process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2');
+      const separator = line.indexOf('=');
+      if (separator < 0) continue;
+      const key = line.slice(0, separator).trim();
+      if (!/^[A-Za-z_]\w*$/.test(key) || process.env[key] !== undefined) continue;
+      const value = line.slice(separator + 1).trim();
+      process.env[key] = value.replace(/^(['"])(.*)\1$/, '$2');
     }
   } catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
