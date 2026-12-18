@@ -43,7 +43,7 @@ export async function checkoutBase(repo, baseBranch) {
 export async function runSetup(config) {
   const root = config.targetRepo;
   let commands;
-  if (config.setupCommand) commands = config.setupCommand.split(/\s*&&\s*/).filter(Boolean);
+  if (config.setupCommand) commands = config.setupCommand.split('&&').filter((command) => command.trim());
   else if (!existsSync(`${root}/node_modules`) && existsSync(`${root}/package-lock.json`)) commands = ['npm ci --ignore-scripts'];
   else if (!existsSync(`${root}/node_modules`) && existsSync(`${root}/package.json`)) commands = ['npm install --ignore-scripts'];
   else return { skipped: true, reason: 'dependencies already installed or no npm manifest' };
@@ -71,7 +71,7 @@ function runCommand(cwd, command, args) {
 }
 
 export async function runTests(config) {
-  const commands = config.testCommand.split(/\s*&&\s*/).filter(Boolean);
+  const commands = config.testCommand.split('&&').filter((command) => command.trim());
   const evidence = [];
   for (const raw of commands) {
     const words = raw.trim().split(/\s+/);
