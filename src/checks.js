@@ -36,5 +36,5 @@ export function checkReadme(root) {
 }
 
 export function testCommandList(config) {
-  return config.testCommand.split(/\s*&&\s*/).map((command) => command.trim()).filter(Boolean);
+  return config.testCommand.split('&&').map((command) => command.trim()).filter(Boolean);
 }

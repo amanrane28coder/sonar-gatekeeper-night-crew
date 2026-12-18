@@ -26,7 +26,7 @@ function targetHasTests(root) {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (entry.isDirectory()) {
         if (!['.git', 'node_modules', 'dist', 'coverage'].includes(entry.name)) pending.push(join(directory, entry.name));
-      } else if (/(?:^|[./_-])test(?:[./_-]|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(entry.name)) return true;
+      } else if (/((?:^|[./_-])test(?:[./_-]|$))|(\.(?:test|spec)\.[cm]?[jt]sx?$)/.test(entry.name)) return true;
     }
   }
   return false;

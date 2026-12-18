@@ -67,7 +67,7 @@ test('Verifier retries HTTP 404 and NONE then returns the available OK gate', as
 test('watch exits immediately when its stop signal is already aborted', async () => {
   const home = mkdtempSync(join(tmpdir(), 'omega-watch-'));
   try {
-    await watch({ home, intervalMs: 60_000, stopSignal: AbortSignal.abort() });
+    await assert.doesNotReject(watch({ home, intervalMs: 60_000, stopSignal: AbortSignal.abort() }));
   } finally { rmSync(home, { recursive: true, force: true }); }
 });
 

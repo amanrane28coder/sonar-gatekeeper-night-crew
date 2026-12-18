@@ -5,7 +5,7 @@ function parseEffortMinutes(effort) {
   if (!value) return null;
   if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value);
   const units = { d: 8 * 60, h: 60, min: 1 };
-  const pattern = /(\d+(?:\.\d+)?)(min|h|d)/gy;
+  const pattern = /(\d+(?:\.\d+)?)(min|[hd])/y;
   let minutes = 0;
   let position = 0;
   let match;

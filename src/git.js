@@ -1,9 +1,19 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
+// Resolve tools to absolute paths so a writable PATH entry cannot shadow them (S4036).
+function resolveTool(name, candidates) {
+  for (const candidate of candidates) if (existsSync(candidate)) return candidate;
+  return name;
+}
+const GIT_BIN = resolveTool('git', ['/usr/bin/git', '/opt/homebrew/bin/git', '/usr/local/bin/git']);
+const GH_BIN = resolveTool('gh', [join(homedir(), '.local/bin/gh'), '/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh']);
 
 export function git(cwd, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn('git', args, { cwd, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(GIT_BIN, args, { cwd, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = ''; let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
     child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
@@ -14,7 +24,7 @@ export function git(cwd, args) {
 
 export function gh(cwd, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn('gh', args, { cwd, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(GH_BIN, args, { cwd, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = ''; let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
     child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });

@@ -14,3 +14,6 @@ This repository's main build tool is Tirion. The project history available in th
 | Queue progress fix | Filter completed/READY_TO_MERGE issues before applying the two-fixes-per-cycle limit, without changing babysitter re-verification of open PRs. | Added a regression test with four queued issues and the first two completed, proving the next two are selected. |
 
 Tirion is the main build tool. See README for disclosure of additional research/orchestration tools; none are claimed unless actually used and documented by the maintainers.
+
+## Dec 19, 2026 — main gate fix (other AI disclosure)
+Tirion ChatGPT quota exhausted (resets Dec 22, 20:54 IST), so Muse fixed the 6 remaining main-gate issues directly: S5850, S6351, S2699, S8786, S4036 x2. Tests 15/15, plug-test PASS.
