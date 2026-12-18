@@ -71,7 +71,7 @@ function runCommand(cwd, command, args) {
 }
 
 export async function runTests(config) {
-  const commands = config.testCommand.split(/\s*&&\s*/).filter(Boolean);
+  const commands = config.testCommand.split('&&').map((command) => command.trim()).filter(Boolean);
   const evidence = [];
   for (const raw of commands) {
     const words = raw.trim().split(/\s+/);
