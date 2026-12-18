@@ -11,5 +11,6 @@ This repository's main build tool is Tirion. The project history available in th
 | Target dependency setup | Ensure a clean target clone can run its first test/fix in each cycle without lifecycle scripts. | Added once-per-cycle `setup:deps` detection and results logging: `npm ci --ignore-scripts` with a lockfile, otherwise `npm install --ignore-scripts`; `SETUP_COMMAND` provides an override and npm installs always retain `--ignore-scripts`. |
 
 | Live proof-cycle verifier recovery | Retry Sonar PR-gate HTTP 404 and status NONE as not-ready states, log each poll status, and re-verify open Night Shift PRs every cycle so verdicts follow the current gate. | Verifier polling uses bounded exponential backoff for up to 15 minutes; added an HTTP-404 → NONE → OK regression test. |
+| Queue progress fix | Filter completed/READY_TO_MERGE issues before applying the two-fixes-per-cycle limit, without changing babysitter re-verification of open PRs. | Added a regression test with four queued issues and the first two completed, proving the next two are selected. |
 
 Tirion is the main build tool. See README for disclosure of additional research/orchestration tools; none are claimed unless actually used and documented by the maintainers.

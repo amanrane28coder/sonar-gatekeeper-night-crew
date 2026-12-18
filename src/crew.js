@@ -26,6 +26,10 @@ export function assessIncompleteFix({ changedFiles, diffBytes, targetFile }) {
   return changedFiles.length > 0 && changedFiles.length <= 3 && changedFiles.every((file) => file === targetFile || file.startsWith('test/')) && diffBytes <= 12000;
 }
 
+export function selectIssuesToFix(issues, issueState = {}) {
+  return issues.filter((issue) => issueState[issue.key]?.verdict !== 'READY_TO_MERGE').slice(0, 2);
+}
+
 export async function pollVerifier(verifierFn, config, pullRequest, { onAttempt = () => {}, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), timeoutMs = 15 * 60_000, now = Date.now } = {}) {
   const started = now();
   let attempt = 0;
@@ -167,7 +171,7 @@ export async function runCycle(config, { root = config.home } = {}) {
         logStep(root, cycle.id, `babysitter:${record.pullRequest}:${verdict.toLowerCase()}`, { gate: checked.gate.status, zeroNewIssues: !stillOpen });
       } catch (error) { logStep(root, cycle.id, `babysitter:${record.pullRequest}:failed`, { error: error.message }); }
     }
-    for (const issue of snapshot.issues.slice(0, 2)) {
+    for (const issue of selectIssuesToFix(snapshot.issues, state.issues)) {
       if (state.issues[issue.key]?.verdict === 'READY_TO_MERGE') {
         try {
           const pr = JSON.parse(await gh(config.targetRepo, ['pr', 'view', String(state.issues[issue.key].pullRequest), '--json', 'state,mergedAt']));
