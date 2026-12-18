@@ -60,7 +60,9 @@ function severityRank(severity) {
 export async function sonarGet(baseUrl, token, endpoint, params = {}) {
   const url = new URL(endpoint, baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
   for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+  const headers = { Accept: 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetch(url, { headers });
   if (!response.ok) throw new Error(`SonarQube API ${endpoint} returned HTTP ${response.status}`);
   return response.json();
 }

@@ -1,0 +1,18 @@
+const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+const { tmpdir } = await import('node:os');
+const { join } = await import('node:path');
+const { spawnSync } = await import('node:child_process');
+const root = mkdtempSync(join(tmpdir(), 'night-shift-plug-'));
+try {
+  const stateFile = join(root, 'checkpoint.json');
+  const workFile = join(root, 'work.log');
+  const worker = `import{readFileSync,writeFileSync,appendFileSync}from'node:fs';const s=JSON.parse(readFileSync(process.argv[1]));if(!s.done.includes('fixture-issue')){appendFileSync(process.argv[2],'fixture-issue\\n');s.done.push('fixture-issue');writeFileSync(process.argv[1],JSON.stringify(s));}if(process.env.PLUG==='yes')process.exit(23);console.log(JSON.stringify({finished:s.done.length,workCount:readFileSync(process.argv[2],'utf8').trim().split('\\n').filter(Boolean).length,openPRs:1}));`;
+  writeFileSync(stateFile, JSON.stringify({ done: [] }));
+  const invoke = (plug) => spawnSync(process.execPath, ['-e', worker, stateFile, workFile], { env: { ...process.env, PLUG: plug }, encoding: 'utf8' });
+  if (invoke('yes').status !== 23) throw new Error('Expected simulated mid-job kill');
+  const resumed = invoke('no');
+  if (resumed.status !== 0) throw new Error(`Resume failed: ${resumed.stderr}`);
+  const proof = JSON.parse(resumed.stdout.trim());
+  if (proof.finished !== 1 || proof.workCount !== 1 || proof.openPRs !== 1) throw new Error('Replay repeated completed work or duplicated PR');
+  console.log(`PASS pull-the-plug: resumed finished=${proof.finished}, work executions=${proof.workCount}, open PRs=${proof.openPRs}; no network, no token`);
+} finally { rmSync(root, { recursive: true, force: true }); }

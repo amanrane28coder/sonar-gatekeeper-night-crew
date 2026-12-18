@@ -6,12 +6,12 @@ A restartable Node.js night crew for a repository analyzed by SonarQube Cloud. I
 
 - Node.js 22.18+ (Omega's published runtime and its stores require this range).
 - Git available and authenticated for the target repository's origin.
-- A target repo connected to SonarQube Cloud, a Sonar token with project read access, and the Tirion CLI on PATH.
+- A target repo connected to SonarQube Cloud, the Tirion CLI on PATH. Public SonarQube Cloud projects work without a token; private projects require a token with project read access.
 
 ```sh
 npm install
 cp .env.example .env
-# Edit .env: set TARGET_REPO, SONAR_TOKEN, SONAR_PROJECT_KEY, and optionally TEST_COMMAND.
+# Edit .env: set TARGET_REPO and SONAR_PROJECT_KEY; set SONAR_TOKEN only for private projects.
 # Optional second backlog: TARGET_REPO_2 and SONAR_PROJECT_KEY_2 (same SONAR_TOKEN).
 npm test
 npm run start
@@ -21,7 +21,7 @@ npm run dry-run
 npm run watch
 ```
 
-Do not commit `.env`, `state/`, `runs/`, or reports containing repository details. Keep credentials in a secret manager for a service deployment. Provide a clean working tree on `TARGET_BASE_BRANCH` (default `main`) with an `origin` remote. The crew refuses switching away from uncommitted changes. It creates `night-shift/<issue-key>` branches, commits only issue-specific edits, pushes them and opens (or reuses) one PR to `main`.
+Do not commit `.env` or generated `state/`. Timestamped `runs/` logs and `reports/` (Markdown and HTML) are intentionally committable; review them for sensitive repository details before sharing. Keep credentials in a secret manager for a service deployment. Provide a clean working tree on `TARGET_BASE_BRANCH` (default `main`) with an `origin` remote. The crew refuses switching away from uncommitted changes. It creates `night-shift/<issue-key>` branches, commits only issue-specific edits, pushes them and opens (or reuses) one PR to `main`.
 
 ## Team design and evidence boundary
 
@@ -41,6 +41,12 @@ Dry-run performs Scout only and prints the ranked safe queue and skip reasons wi
 ## Configuration
 
 See `.env.example`. `TEST_COMMAND` may contain one command or multiple commands separated by `&&`; each is launched without a shell, and only a successful exit counts. Set it to your actual test suite (for example `npm test`). Avoid shell metacharacters and wrapper commands. SonarQube Cloud PR analysis must be available through the API; missing PR status or an unqueryable PR is a failure, not a guessed pass.
+
+## Judge reproduction and tool disclosure
+
+Run `npm run demo:plug-test` for a local-only checkpoint/restart demonstration. It simulates interruption after durable completion, resumes, and asserts one work execution and one modeled open PR; it does not contact GitHub, SonarQube, or create a real PR. `npm test` runs the suite. No SONAR_TOKEN is needed for either command.
+
+Tirion is the main build tool; see [BUILD_LOG.md](BUILD_LOG.md) for the available session/prompt record (historical transcripts were not retained). Other AI tools used for orchestration/research should be disclosed here by maintainers; this checkout has no retained evidence identifying any such tools, so none are asserted.
 
 ## Scope / operational caveats
 

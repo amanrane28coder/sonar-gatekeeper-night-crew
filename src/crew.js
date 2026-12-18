@@ -12,7 +12,7 @@ export function loadConfig(env = process.env) {
   const targetRepo = env.TARGET_REPO;
   const sonarToken = env.SONAR_TOKEN;
   const projectKey = env.SONAR_PROJECT_KEY;
-  if (!targetRepo || !sonarToken || !projectKey) throw new Error('Set TARGET_REPO, SONAR_TOKEN, and SONAR_PROJECT_KEY');
+  if (!targetRepo || !projectKey) throw new Error('Set TARGET_REPO and SONAR_PROJECT_KEY; SONAR_TOKEN is optional for public projects and required for private projects');
   return {
     targetRepo, sonarToken, projectKey,
     sonarUrl: (env.SONAR_HOST_URL ?? 'https://sonarcloud.io').replace(/\/$/, ''),
