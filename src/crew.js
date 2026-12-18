@@ -22,20 +22,49 @@ export function loadConfig(env = process.env) {
   };
 }
 
+export function assessIncompleteFix({ changedFiles, diffBytes, targetFile }) {
+  return changedFiles.length > 0 && changedFiles.length <= 3 && changedFiles.every((file) => file === targetFile || file.startsWith('test/')) && diffBytes <= 12000;
+}
+
 async function executeIssue(config, root, state, cycle, issue) {
   cycle.results ??= {};
   const branch = issueBranch(issue);
   const actionId = stableId(config.projectKey, issue.key, issue.rule, issue.file, issue.line);
   cycle.results[issue.key] = { actionId, branch, verdict: 'IN_PROGRESS' };
   checkpoint(root, state, cycle, `fixer:${issue.key}:prepared`, { currentIssue: issue.key });
+  // Never carry work from a failed issue into the next branch.
+  const currentBranch = await git(config.targetRepo, ['branch', '--show-current']);
+  if (currentBranch !== branch && await git(config.targetRepo, ['status', '--porcelain'])) {
+    await git(config.targetRepo, ['checkout', '--', '.']);
+  }
   await ensureFixBranch(config.targetRepo, config.baseBranch, branch, actionId);
   const changes = await git(config.targetRepo, ['status', '--porcelain']);
   const committedWork = await git(config.targetRepo, ['diff', '--name-only', `${config.baseBranch}...HEAD`]);
   if (!changes && !committedWork) {
     logStep(root, cycle.id, `fixer:${issue.key}:started`, { actionId, branch });
     const result = await runTirion(config, issue, branch);
-    logStep(root, cycle.id, `fixer:${issue.key}:finished`, { actionId, branch, outcomeStatus: result.outcomeStatus, exitCode: result.code, stdout: result.stdout.slice(-4000) });
-    if (result.outcomeStatus !== 'success' || result.code !== 0) throw new Error(`Tirion failed for ${issue.key}: outcome.status=${result.outcomeStatus}, exit=${result.code}`);
+    logStep(root, cycle.id, `fixer:${issue.key}:finished`, { actionId, branch, outcomeStatus: result.outcomeStatus, exitCode: result.code, finalText: result.finalText, stopReason: result.stopReason, stdout: result.stdout.slice(-4000) });
+    if (result.outcomeStatus !== 'success' || result.code !== 0) {
+      const changedFiles = (await git(config.targetRepo, ['diff', '--name-only'])).split('\n').filter(Boolean);
+      const diff = await git(config.targetRepo, ['diff', '--stat']);
+      const diffBytes = (await git(config.targetRepo, ['diff', '--numstat'])).split('\n').reduce((sum, row) => sum + row.split('\t').slice(0, 2).reduce((n, value) => n + (Number(value) || 0), 0), 0);
+      const bounded = assessIncompleteFix({ changedFiles, diffBytes, targetFile: issue.file });
+      if (bounded) {
+        const test = await runTests(config);
+        if (test.passed) {
+          cycle.results[issue.key] = { actionId, branch, tirionVerdict: 'tirion-incomplete-but-verified', tirionEvidence: { outcomeStatus: result.outcomeStatus, exitCode: result.code, finalText: result.finalText, stopReason: result.stopReason, test } };
+          logStep(root, cycle.id, `fixer:${issue.key}:tirion-incomplete-but-verified`, cycle.results[issue.key].tirionEvidence);
+        } else {
+          await git(config.targetRepo, ['checkout', '--', '.']);
+          logStep(root, cycle.id, `fixer:${issue.key}:failed`, { reason: 'incomplete Tirion and tests failed', test });
+          throw new Error(`Tirion incomplete and tests failed for ${issue.key}`);
+        }
+      } else {
+        await git(config.targetRepo, ['checkout', '--', '.']);
+        logStep(root, cycle.id, `fixer:${issue.key}:failed`, { reason: 'incomplete Tirion with no bounded diff', changedFiles, diff });
+        throw new Error(`Tirion incomplete with no bounded diff for ${issue.key}`);
+      }
+    }
   } else {
     logStep(root, cycle.id, `fixer:${issue.key}:resume-existing-work`, { actionId, branch });
   }

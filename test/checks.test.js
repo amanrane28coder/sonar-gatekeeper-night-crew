@@ -4,7 +4,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkReadme } from '../src/checks.js';
-import { watch } from '../src/crew.js';
+import { watch, assessIncompleteFix } from '../src/crew.js';
+import fixerFixtures from './fixtures/fixer-outcomes.json' with { type: 'json' };
 
 const fixtureRepo = (readme) => {
   const root = mkdtempSync(join(tmpdir(), 'omega-night-crew-'));
@@ -14,6 +15,12 @@ const fixtureRepo = (readme) => {
   writeFileSync(join(root, 'src', 'index.js'), '');
   return root;
 };
+
+test('classifies incomplete Tirion fixtures by bounded diff presence', () => {
+  for (const fixture of fixerFixtures) {
+    assert.equal(assessIncompleteFix({ ...fixture, targetFile: 'src/checks.js' }), fixture.expectedBounded, fixture.name);
+  }
+});
 
 test('checks README npm scripts and documented file paths against disk', () => {
   const root = fixtureRepo('# Demo\nRun `npm run test`. See `src/index.js` and `src/missing.js`.\n');

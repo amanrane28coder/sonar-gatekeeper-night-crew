@@ -67,7 +67,7 @@ export function runTirion(config, issue, branch) {
     child.once('close', (code) => {
       let outcome;
       try { outcome = JSON.parse(stdout).outcome; } catch { outcome = null; }
-      resolve({ code, stdout, stderr, outcomeStatus: outcome?.status ?? 'invalid-result-json' });
+      resolve({ code, stdout, stderr, outcomeStatus: outcome?.status ?? 'invalid-result-json', finalText: outcome?.final_text ?? null, stopReason: outcome?.stop_reason ?? null });
     });
   });
 }

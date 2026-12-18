@@ -1,0 +1,4 @@
+[
+  { "name": "incomplete-with-diff", "changedFiles": ["src/checks.js"], "diffBytes": 1, "expectedBounded": true },
+  { "name": "incomplete-no-diff", "changedFiles": [], "diffBytes": 0, "expectedBounded": false }
+]
