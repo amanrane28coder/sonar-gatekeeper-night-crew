@@ -26,6 +26,28 @@ export function assessIncompleteFix({ changedFiles, diffBytes, targetFile }) {
   return changedFiles.length > 0 && changedFiles.length <= 3 && changedFiles.every((file) => file === targetFile || file.startsWith('test/')) && diffBytes <= 12000;
 }
 
+export async function pollVerifier(verifierFn, config, pullRequest, { onAttempt = () => {}, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), timeoutMs = 15 * 60_000, now = Date.now } = {}) {
+  const started = now();
+  let attempt = 0;
+  let snapshot;
+  while (true) {
+    attempt++;
+    try {
+      snapshot = await verifierFn(config, String(pullRequest));
+      const status = snapshot.gate.status;
+      onAttempt({ attempt, status });
+      if (status !== 'NONE') return snapshot;
+      if (now() - started >= timeoutMs) throw new Error(`SonarQube PR gate remained NONE for ${Math.round(timeoutMs / 60_000)} minutes`);
+    } catch (error) {
+      if (!/HTTP 404/.test(error.message)) throw error;
+      onAttempt({ attempt, status: 'HTTP 404' });
+      if (now() - started >= timeoutMs) throw new Error(`SonarQube PR analysis remained unavailable (HTTP 404) for ${Math.round(timeoutMs / 60_000)} minutes`);
+    }
+    const delay = Math.min(30_000 * 2 ** Math.min(attempt - 1, 2), 120_000, timeoutMs - (now() - started));
+    await sleep(Math.max(0, delay));
+  }
+}
+
 async function executeIssueWork(config, root, state, cycle, issue) {
   cycle.results ??= {};
   const branch = issueBranch(issue);
@@ -90,17 +112,12 @@ async function executeIssueWork(config, root, state, cycle, issue) {
     if (!created.length) throw new Error(`Could not find created PR for ${branch}`);
     prNumber = created[0].number;
   }
-  let snapshot;
-  for (let attempt = 0; attempt < 30; attempt++) {
-    snapshot = await verifier(config, String(prNumber));
-    if (snapshot.gate.status !== 'NONE') break;
-    await new Promise((resolve) => setTimeout(resolve, 30_000));
-  }
+  const snapshot = await pollVerifier(verifier, config, prNumber, { onAttempt: (poll) => logStep(root, cycle.id, `verifier:${issue.key}:poll`, { pullRequest: prNumber, ...poll }) });
   const stillOpen = snapshot.issues.some((candidate) => candidate.key === issue.key);
   const verdict = snapshot.gate.status === 'OK' && !stillOpen ? 'READY_TO_MERGE' : 'REJECTED';
   cycle.results[issue.key] = { actionId, branch, pullRequest: prNumber, test, sonarGate: snapshot.gate.status, zeroNewIssues: !stillOpen, verdict, message: verdict === 'READY_TO_MERGE' ? 'Tests pass, PR gate OK, and zero new issues; ready for human merge. The target issue closes on merge.' : 'Not ready to merge.' };
   state.issues ??= {};
-  if (verdict === 'READY_TO_MERGE') state.issues[issue.key] = { actionId, branch, pullRequest: prNumber, verdict, verifiedAt: new Date().toISOString() };
+  state.issues[issue.key] = { actionId, branch, pullRequest: prNumber, test, sonarGate: snapshot.gate.status, zeroNewIssues: !stillOpen, verdict, verifiedAt: new Date().toISOString() };
   checkpoint(root, state, cycle, `verifier:${issue.key}:${verdict.toLowerCase()}`, { results: cycle.results });
   if (verdict !== 'READY_TO_MERGE') throw new Error(`PR verification rejected ${issue.key}: gate=${snapshot.gate.status}, zeroNewIssues=${!stillOpen}`);
 }
@@ -137,6 +154,19 @@ export async function runCycle(config, { root = config.home } = {}) {
       if (!result.skipped && !result.passed) throw new Error('Target dependency setup failed; see setup:deps log');
       return result;
     };
+    // Re-check every still-open Night Shift PR on each cycle; prior verdicts can change as Sonar analysis arrives.
+    const openPullRequests = JSON.parse(await gh(config.targetRepo, ['pr', 'list', '--state', 'open', '--json', 'number,headRefName']));
+    for (const [issueKey, record] of Object.entries(state.issues)) {
+      const openPr = openPullRequests.find((pr) => pr.number === record.pullRequest && pr.headRefName?.startsWith('night-shift/'));
+      if (!openPr) continue;
+      try {
+        const checked = await pollVerifier(verifier, config, record.pullRequest, { onAttempt: (poll) => logStep(root, cycle.id, `babysitter:${record.pullRequest}:poll`, poll) });
+        const stillOpen = checked.issues.some((candidate) => candidate.key === issueKey);
+        const verdict = checked.gate.status === 'OK' && !stillOpen ? 'READY_TO_MERGE' : 'REJECTED';
+        Object.assign(record, { verdict, sonarGate: checked.gate.status, zeroNewIssues: !stillOpen, verifiedAt: new Date().toISOString() });
+        logStep(root, cycle.id, `babysitter:${record.pullRequest}:${verdict.toLowerCase()}`, { gate: checked.gate.status, zeroNewIssues: !stillOpen });
+      } catch (error) { logStep(root, cycle.id, `babysitter:${record.pullRequest}:failed`, { error: error.message }); }
+    }
     for (const issue of snapshot.issues.slice(0, 2)) {
       if (state.issues[issue.key]?.verdict === 'READY_TO_MERGE') {
         try {
@@ -152,7 +182,7 @@ export async function runCycle(config, { root = config.home } = {}) {
         } catch (error) { logStep(root, cycle.id, `post-merge:${issue.key}:check-failed`, { error: error.message }); }
         if (cycle.results[issue.key]?.verdict === 'READY_TO_MERGE' || state.issues[issue.key]?.verdict === 'READY_TO_MERGE') continue;
       }
-      if (cycle.results[issue.key]?.verdict === 'READY_TO_MERGE') continue;
+      if (state.issues[issue.key]?.verdict === 'READY_TO_MERGE') continue;
       try { await setupDependencies(); await executeIssue(config, root, state, cycle, issue); }
       catch (error) {
         cycle.failures.push({ issue: issue.key, error: error.message });

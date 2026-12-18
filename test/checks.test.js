@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSetup } from '../src/git.js';
 import { checkReadme } from '../src/checks.js';
-import { watch, assessIncompleteFix } from '../src/crew.js';
+import { watch, assessIncompleteFix, pollVerifier } from '../src/crew.js';
 import fixerFixtures from './fixtures/fixer-outcomes.json' with { type: 'json' };
 
 const fixtureRepo = (readme) => {
@@ -50,6 +50,18 @@ test('checks README npm scripts and documented file paths against disk', () => {
     const { findings } = checkReadme(root);
     assert.deepEqual(findings.map((finding) => [finding.kind, finding.ok]), [['command', true], ['file', true], ['file', false]]);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('Verifier retries HTTP 404 and NONE then returns the available OK gate', async () => {
+  const seen = [];
+  const statuses = [new Error('SonarQube API /api/qualitygates/project_status returned HTTP 404'), { gate: { status: 'NONE' } }, { gate: { status: 'OK' }, issues: [] }];
+  const result = await pollVerifier(async () => {
+    const next = statuses.shift();
+    if (next instanceof Error) throw next;
+    return next;
+  }, {}, 42, { onAttempt: (attempt) => seen.push(attempt), sleep: async () => {}, timeoutMs: 1000 });
+  assert.equal(result.gate.status, 'OK');
+  assert.deepEqual(seen.map(({ status }) => status), ['HTTP 404', 'NONE', 'OK']);
 });
 
 test('watch exits immediately when its stop signal is already aborted', async () => {
