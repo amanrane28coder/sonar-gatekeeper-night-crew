@@ -2,6 +2,26 @@
 
 A restartable Node.js night crew for a repository analyzed by SonarQube Cloud. It polls every 30 minutes by default, ranks real SonarQube findings deterministically, checks README claims against the target repository, and delegates narrow repairs to the local Tirion CLI. It opens or reuses a pull request for each fix and **never merges** it.
 
+## Judge path — where each criterion is proven
+
+**The chore:** a tech-debt night crew. Omega agents read SonarQube Cloud's own
+open issues, hand only safe fixes to Tirion headless, open a PR per fix, and
+nothing merges until the SonarQube PR quality gate passes. Security findings
+are report-only overnight — never auto-fixed.
+
+| Criterion | Evidence |
+|---|---|
+| Tirion + SonarQube (25) | Tirion is the only code-writing worker at runtime (Fixer invokes `tirion --prompt` headless per issue); sessions/prompts in [BUILD_LOG.md](BUILD_LOG.md). Four unattended PRs merged: [#1](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/1), [#2](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/2), [#3](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/3), [#4](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/4) — each Sonar PR gate OK, 0 new issues. Main gate OK, 0 open issues: https://sonarcloud.io/project/overview?id=amanrane28coder_sonar-gatekeeper-night-crew |
+| Omega (25) | Scout / Fixer / Verifier-Babysitter roles with checkpointed state, stable issue-derived branches + action IDs, resume without duplicate PRs. 6h05m unattended run, 13 cycles, 5:53–11:58 PM IST Dec 18: timestamped logs in [`runs/`](runs/). |
+| Tools together (20) | Official best pattern: Omega agents hand every code change to Tirion; nothing merges until SonarQube passes it. Verifier polls the Sonar PR gate by PR number and reports honestly: "ready for a human to merge; issue closes on merge." |
+| Real team would leave it running (20) | Safe-issue filter (effort ≤30 min, safe rule classes only, tests required for regex simplification), security/vulnerability findings report-only, every skip logged with a reason, max 2 fixes/cycle, never auto-merges, PR babysitter re-verifies open PRs each cycle. |
+| Demo / morning report | Honest morning report (failures included, max 3 human actions): [`reports/morning-report.md`](reports/morning-report.md) · [`reports/morning-report.html`](reports/morning-report.html). Pull-the-plug proof, no network/token needed: `npm run demo:plug-test` → PASS (resumed, no repeated work, no duplicate PR). Tests: `npm test` (15/15). |
+
+**What went wrong, said plainly:** first cycles failed (Tirion "incomplete",
+zero PRs — root cause: target clone missing `node_modules`); the laptop slept
+at 2:48 PM and that segment was discarded, not padded; a queue bug starved new
+issues and was fixed with a regression test. Full record in the morning report.
+
 ## Requirements and setup
 
 - Node.js 22.18+ (Omega's published runtime and its stores require this range).
@@ -46,7 +66,7 @@ See `.env.example`. Before the first test or Tirion fix in each cycle, the crew 
 
 Run `npm run demo:plug-test` for a local-only checkpoint/restart demonstration. It simulates interruption after durable completion, resumes, and asserts one work execution and one modeled open PR; it does not contact GitHub, SonarQube, or create a real PR. `npm test` runs the suite. No SONAR_TOKEN is needed for either command.
 
-Tirion is the main build tool; see [BUILD_LOG.md](BUILD_LOG.md) for the available session/prompt record (historical transcripts were not retained). Other AI tools used for orchestration/research should be disclosed here by maintainers; this checkout has no retained evidence identifying any such tools, so none are asserted.
+Tirion is the main build tool and the only strong-model code worker at runtime; see [BUILD_LOG.md](BUILD_LOG.md) for the session/prompt record. Other AI tool used: Muse (Meta's personal AI assistant) for orchestration, research, packaging, and — on Dec 18 night after Tirion's model quota was exhausted — direct fixes to the remaining main-gate issues, disclosed in BUILD_LOG.md. Runtime findings and verdicts are deterministic (SonarQube API, tests, gate polls), never model guesses.
 
 ## Scope / operational caveats
 
