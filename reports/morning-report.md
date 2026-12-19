@@ -1,0 +1,35 @@
+# Morning Report — Sonar Gatekeeper Night Crew
+## Night of Dec 18, 2026
+
+You slept. We worked. Here is exactly what happened — including what broke.
+
+## Headline
+- **Unattended run: 6h 05m** (5:53 PM – 11:58 PM IST), 13 cycles, no human input.
+- **4 pull requests opened by the crew, all gate-verified, all merged:** #1, #2, #3, #4.
+- **SonarQube main quality gate: OK. Open issues: 0.**
+- Security findings were **report-only** overnight — the crew never auto-fixes security.
+
+## What the crew did
+1. **Scout** polled SonarQube Cloud, ranked safe issues (effort ≤30 min, safe rule classes), skipped the rest with logged reasons.
+2. **Fixer** handed one issue at a time to Tirion headless on a night-shift/* branch, opened a PR, never merged.
+3. **Verifier** reran tests and polled the Sonar PR gate; verdict READY_TO_MERGE only when tests pass + gate OK + zero new issues.
+4. **PR babysitter** re-verified open PRs every cycle. **Dependency watch** checked npm registry, report-only.
+
+## What went wrong (honest list)
+- First two cycles failed: Tirion exited incomplete and uncommitted changes blocked the queue. Zero PRs.
+- Root cause found: target clone had no node_modules, so tests failed inside Tirion. Fixed with a deterministic setup step.
+- The first qualifying watch died at 2:48 PM when the laptop slept. That segment was discarded, not padded. Run restarted 5:53 PM.
+- Queue bug: completed issues were sliced before filtering, so new issues starved. Fixed, regression test added.
+- PR #4 had a merge conflict with PR #3 (same file). Resolved by human in the morning; tests stayed 15/15.
+- Tirion quota exhausted late night; final 6 main-gate issues were fixed by another AI and disclosed in BUILD_LOG.md.
+
+## Skipped, with reasons
+- Security hotspots/vulnerabilities (S4036): report-only overnight, fixed next morning with absolute binary paths.
+- Behaviour-changing bugs (e.g. S2189 loop-invariant): report-only for the crew, fixed as build work.
+
+## Your 3 actions
+1. Record the ≤3-minute demo (plug-test: npm run demo:plug-test).
+2. Post on X + LinkedIn tagging Sonar, Future AGI, WeMakeDevs.
+3. Submit before Dec 23, 11:59 PM IST.
+
+Evidence: runs/ cycle logs with timestamps, reports/ per-cycle reports, BUILD_LOG.md.
