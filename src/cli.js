@@ -23,8 +23,13 @@ if (process.argv[2] === 'watch') {
   const app = createWordingAgents(config.model);
   if (process.argv[2] === 'dry-run') {
     const { scout } = await import('./agents.js');
-    const snapshot = await scout(config);
-    console.log(JSON.stringify({ queue: snapshot.issues.map((issue) => ({ key: issue.key, effortMinutes: issue.effortMinutes, gateBlocking: issue.gateBlocking })), skipped: snapshot.skipped.map(({ issue, reason }) => ({ key: issue.key, reason })) }, null, 2));
+    const targets = config.targets?.length ? config.targets : [{ targetRepo: config.targetRepo, projectKey: config.projectKey }];
+    const results = [];
+    for (const target of targets) {
+      const snapshot = await scout({ ...config, ...target });
+      results.push({ projectKey: target.projectKey, gate: snapshot.gate.status, queue: snapshot.issues.map((issue) => ({ key: issue.key, rule: issue.rule, file: issue.file, line: issue.line, effortMinutes: issue.effortMinutes, gateBlocking: issue.gateBlocking })), skipped: snapshot.skipped.map(({ issue, reason }) => ({ key: issue.key, rule: issue.rule, reason })) });
+    }
+    console.log(JSON.stringify(results.length === 1 ? results[0] : results, null, 2));
     process.exitCode = 0;
   } else {
   const cycle = await runCycle(config);

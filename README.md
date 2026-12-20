@@ -99,6 +99,12 @@ The target must have a clean working tree on `TARGET_BASE_BRANCH` (default `main
 
 **Operational caveats:** A killed Tirion process is checkpointed as in-progress. On restart, issue-specific work is reused or retried. Remote side effects use stable branches and repeatable pushes, but exactly-once behavior across arbitrary outages is not guaranteed, so every attempt is logged. A Scout baseline gate is never reported as fix success; only a Verifier pass on the PR counts.
 
+## Dec 20 upgrade (post-qualifying-run, disclosed)
+
+- Omega `AgentWorkflowRunner` now drives Scout→Fixer→Verifier→Reporter agent steps each cycle (`omega:workflow-runner` log step), checkpoints persisted in Omega's `FileWorkflowRunStore`. Agent steps are keyless echo-model wording/triage over deterministic facts; findings/verdicts remain deterministic. This postdates the Dec 18 qualifying run.
+- Multi-target: `TARGET_REPO_2`/`SONAR_PROJECT_KEY_2` second backlog; dry-run scouts every target. Proof: [docs/multi-target-proof.md](docs/multi-target-proof.md) — chalk fork queue ready for Dec 22, security report-only.
+- `javascript:S1848` (useless object instantiation) added as test-guarded safe class.
+
 ## AI tools used: full disclosure
 
 - **Tirion**: the main build tool, and the only code-writing worker while the crew runs. Session and prompt record: [BUILD_LOG.md](BUILD_LOG.md).
