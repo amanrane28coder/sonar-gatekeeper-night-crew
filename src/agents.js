@@ -2,15 +2,16 @@ import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createOmega, agent } from '@future-agi/omega-sdk';
+import { createProviderFromModel } from '@future-agi/omega-core';
 import { InMemoryMemoryStore } from '@future-agi/omega-memory';
 import { checkReadme } from './checks.js';
 import { fetchSonarSnapshot, filterSafeIssues } from './sonar.js';
 
-const TRIAGE_INSTRUCTIONS = 'You may only rewrite supplied deterministic facts into concise triage wording. Never invent findings, rules, files, lines, tests, or gate results. Return a short plain-text summary.';
-const REPORT_INSTRUCTIONS = 'Draft brief report prose only from the supplied verified evidence. Do not infer or claim success without explicit test and Sonar evidence.';
+const TRIAGE_INSTRUCTIONS = 'You may only rewrite supplied deterministic facts into concise triage wording. Never invent findings, rules, files, lines, tests, or gate results. Return a short plain-text summary only. No JSON, no tool calls, no handoffs, no agent names.';
+const REPORT_INSTRUCTIONS = 'Draft brief report prose only from the supplied verified evidence. Do not infer or claim success without explicit test and Sonar evidence. Mention only fields present in the supplied JSON; never mention tests unless a test field is supplied. Reply with 2-3 plain sentences only. No JSON, no tool calls, no handoffs, no agent names.';
 
 export function createWordingAgents(model = 'echo') {
-  return createOmega({ agents: [
+  return createOmega({ ...(model.includes(':') ? { providers: [createProviderFromModel(model)] } : {}), agents: [
     agent({ id: 'scout', name: 'Scout', instructions: 'Collect evidence only through the deterministic SonarQube API client and README checks. Never infer findings.', model: 'echo', tools: [] }),
     agent({ id: 'fixer', name: 'Fixer', instructions: 'Delegate only bounded Sonar issue repairs to the Tirion CLI worker; never merge.', model: 'echo', tools: [] }),
     agent({ id: 'verifier-reporter', name: 'Verifier/Reporter', instructions: 'Accept only deterministic test and Sonar API evidence; write honest reports.', model: 'echo', tools: [] }),

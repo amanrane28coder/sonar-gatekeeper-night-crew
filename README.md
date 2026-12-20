@@ -101,7 +101,7 @@ The target must have a clean working tree on `TARGET_BASE_BRANCH` (default `main
 
 ## Dec 20 upgrade (post-qualifying-run, disclosed)
 
-- Omega `AgentWorkflowRunner` now drives Scout→Fixer→Verifier→Reporter agent steps each cycle (`omega:workflow-runner` log step), checkpoints persisted in Omega's `FileWorkflowRunStore`. Agent steps are keyless echo-model wording/triage over deterministic facts; findings/verdicts remain deterministic. This postdates the Dec 18 qualifying run.
+- Omega `AgentWorkflowRunner` now drives Scout→Fixer→Verifier→Reporter agent steps each cycle (`omega:workflow-runner` log step), checkpoints persisted in Omega's `FileWorkflowRunStore`. Agent steps are wording/triage over deterministic facts; set OMEGA_MODEL=ollama:qwen2.5-coder:7b (ollama serve; ollama pull qwen2.5-coder:7b) for a local model, echo fallback if Ollama is down; proof: docs/ollama-proof.md + runs/cycle-ollama-proof.jsonl (omega:model:ollama). findings/verdicts remain deterministic. This postdates the Dec 18 qualifying run.
 - Multi-target: `TARGET_REPO_2`/`SONAR_PROJECT_KEY_2` second backlog; dry-run scouts every target. Proof: [docs/multi-target-proof.md](docs/multi-target-proof.md) — chalk fork queue ready for Dec 22, security report-only.
 - `javascript:S1848` (useless object instantiation) added as test-guarded safe class.
 

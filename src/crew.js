@@ -21,7 +21,7 @@ export function loadConfig(env = process.env) {
     targetRepo, sonarToken, projectKey, targets,
     sonarUrl: (env.SONAR_HOST_URL ?? 'https://sonarcloud.io').replace(/\/$/, ''),
     baseBranch: env.TARGET_BASE_BRANCH ?? 'main', tirionBin: env.TIRION_BIN ?? 'tirion',
-    model: 'echo', intervalMs: number, testCommand: env.TEST_COMMAND ?? 'npm test', setupCommand: env.SETUP_COMMAND ?? '',
+    model: env.OMEGA_MODEL ?? 'echo', intervalMs: number, testCommand: env.TEST_COMMAND ?? 'npm test', setupCommand: env.SETUP_COMMAND ?? '',
     home: env.CREW_HOME ?? process.cwd()
   };
 }
@@ -139,14 +139,20 @@ async function executeIssue(config, root, state, cycle, issue) {
 }
 
 export async function runOmegaWording(config, root, cycle) {
+  const facts = { gate: cycle.snapshot?.gate?.status ?? null, queuedIssues: cycle.snapshot?.issues?.length ?? 0, skipped: cycle.snapshot?.skipped?.length ?? 0, failures: cycle.failures?.length ?? 0, results: Object.fromEntries(Object.entries(cycle.results ?? {}).map(([key, value]) => [key, value.verdict ?? null])) };
+  const model = config.model ?? 'echo';
   try {
-    const app = createWordingAgents(config.model);
-    const facts = { gate: cycle.snapshot?.gate?.status ?? null, queuedIssues: cycle.snapshot?.issues?.length ?? 0, skipped: cycle.snapshot?.skipped?.length ?? 0, failures: cycle.failures?.length ?? 0, results: Object.fromEntries(Object.entries(cycle.results ?? {}).map(([key, value]) => [key, value.verdict ?? null])) };
-    const draft = await app.run('report-drafting', JSON.stringify(facts));
-    cycle.omegaWording = { agent: 'report-drafting', content: String(draft.content ?? '').slice(0, 1000) };
+    const draft = await createWordingAgents(model).run('report-drafting', JSON.stringify(facts));
+    cycle.omegaWording = { agent: 'report-drafting', provider: model.startsWith('ollama:') ? 'ollama' : model, model, at: new Date().toISOString(), content: String(draft.content ?? '').slice(0, 1000) };
+    if (model.startsWith('ollama:')) logStep(root, cycle.id, 'omega:model:ollama', cycle.omegaWording);
     logStep(root, cycle.id, 'omega:report-drafting', cycle.omegaWording);
   } catch (error) {
-    logStep(root, cycle.id, 'omega:report-drafting:failed', { error: error.message });
+    logStep(root, cycle.id, 'omega:report-drafting:failed', { model, error: error.message });
+    try {
+      const draft = await createWordingAgents('echo').run('report-drafting', JSON.stringify(facts));
+      cycle.omegaWording = { agent: 'report-drafting', provider: 'echo-fallback', model: 'echo', at: new Date().toISOString(), content: String(draft.content ?? '').slice(0, 1000) };
+      logStep(root, cycle.id, 'omega:report-drafting', cycle.omegaWording);
+    } catch (fallbackError) { logStep(root, cycle.id, 'omega:report-drafting:fallback-failed', { error: fallbackError.message }); }
   }
 }
 
