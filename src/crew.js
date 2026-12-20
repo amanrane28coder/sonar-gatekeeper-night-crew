@@ -6,6 +6,7 @@ import { ensureFixBranch, git, gh, runTests, runSetup, checkoutBase } from './gi
 import { checkpoint, ensureCrewDirs, logStep, readState, stableId } from './state.js';
 import { writeMorningReport } from './report.js';
 import { readOmegaHandoffs, recordOmegaHandoff } from './omega-handoffs.js';
+import { runCrewWorkflow } from './omega-workflow.js';
 
 export function loadConfig(env = process.env) {
   const number = Number(env.CYCLE_INTERVAL_MS ?? 1_800_000);
@@ -14,8 +15,10 @@ export function loadConfig(env = process.env) {
   const sonarToken = env.SONAR_TOKEN;
   const projectKey = env.SONAR_PROJECT_KEY;
   if (!targetRepo || !projectKey) throw new Error('Set TARGET_REPO and SONAR_PROJECT_KEY; SONAR_TOKEN is optional for public projects and required for private projects');
+  const targets = [{ targetRepo, projectKey }];
+  if (env.TARGET_REPO_2 && env.SONAR_PROJECT_KEY_2) targets.push({ targetRepo: env.TARGET_REPO_2, projectKey: env.SONAR_PROJECT_KEY_2 });
   return {
-    targetRepo, sonarToken, projectKey,
+    targetRepo, sonarToken, projectKey, targets,
     sonarUrl: (env.SONAR_HOST_URL ?? 'https://sonarcloud.io').replace(/\/$/, ''),
     baseBranch: env.TARGET_BASE_BRANCH ?? 'main', tirionBin: env.TIRION_BIN ?? 'tirion',
     model: 'echo', intervalMs: number, testCommand: env.TEST_COMMAND ?? 'npm test', setupCommand: env.SETUP_COMMAND ?? '',
@@ -210,6 +213,8 @@ export async function runCycle(config, { root = config.home } = {}) {
       }
     }
     await recordOmegaHandoff(root, cycle, 'verifier', 'reporter', { failures: cycle.failures.length, results: Object.fromEntries(Object.entries(cycle.results ?? {}).map(([k, v]) => [k, v.verdict ?? null])) });
+    try { cycle.omegaWorkflow = await runCrewWorkflow(root, cycle, { gate: snapshot.gate.status, queuedIssues: snapshot.issues.length, skipped: snapshot.skipped?.length ?? 0, failures: cycle.failures.length, results: Object.fromEntries(Object.entries(cycle.results ?? {}).map(([k, v]) => [k, v.verdict ?? null])), targets: (config.targets ?? []).map((t) => t.projectKey) }); }
+    catch (error) { logStep(root, cycle.id, 'omega:workflow-runner:failed', { error: error.message }); }
     await runOmegaWording(config, root, cycle);
     await recordOmegaHandoff(root, cycle, 'reporter', 'complete', { failures: cycle.failures.length });
     const reportPath = writeMorningReport(root, cycle);

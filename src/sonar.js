@@ -50,7 +50,7 @@ export function parseQualityGate(payload) {
 }
 
 const SAFE_RULE_IDS = new Set(['javascript:S1128', 'javascript:S1481', 'javascript:S1144', 'javascript:S1192', 'typescript:S1128', 'typescript:S1481', 'typescript:S1144', 'typescript:S1192']);
-const TEST_GUARDED_RULE_IDS = new Set(['javascript:S8786']);
+const TEST_GUARDED_RULE_IDS = new Set(['javascript:S8786', 'javascript:S1848', 'typescript:S1848']); // regex simplification + useless object instantiation removal, only with target tests
 const SAFE_RULE_NAMES = /(?:unused|dead code|naming|duplicated literal|missing type hint|complexity)/i;
 
 export function filterSafeIssues(issues, gate, { hasTests = false } = {}) {
