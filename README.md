@@ -1,76 +1,113 @@
-# Omega SonarQube Night Crew
+# Sonar Gatekeeper Night Crew
 
-A restartable Node.js night crew for a repository analyzed by SonarQube Cloud. It polls every 30 minutes by default, ranks real SonarQube findings deterministically, checks README claims against the target repository, and delegates narrow repairs to the local Tirion CLI. It opens or reuses a pull request for each fix and **never merges** it.
+**Omega agents + Tirion + SonarQube Cloud, working a tech-debt backlog overnight. Nothing merges unless SonarQube passes it.**
 
-## Judge path — where each criterion is proven
+> **Demo video:** TODO: v4 upload pending. Link goes here before submission. Until then, run the offline demo yourself: `npm run demo:plug-test`.
+> **Full evidence dashboard:** [docs/evidence.md](docs/evidence.md) · **Morning report:** [reports/morning-report.md](reports/morning-report.md)
 
-**The chore:** a tech-debt night crew. Omega agents read SonarQube Cloud's own
-open issues, hand only safe fixes to Tirion headless, open a PR per fix, and
-nothing merges until the SonarQube PR quality gate passes. Security findings
-are report-only overnight — never auto-fixed.
+## The problem
 
-| Criterion | Evidence |
-|---|---|
-| Tirion + SonarQube (25) | Tirion is the only code-writing worker at runtime (Fixer invokes `tirion --prompt` headless per issue); sessions/prompts in [BUILD_LOG.md](BUILD_LOG.md). Four unattended PRs merged: [#1](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/1), [#2](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/2), [#3](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/3), [#4](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/4) — each Sonar PR gate OK, 0 new issues. Main gate OK, 0 open issues: https://sonarcloud.io/project/overview?id=amanrane28coder_sonar-gatekeeper-night-crew |
-| Omega (25) | Scout / Fixer / Verifier-Babysitter roles with checkpointed state, stable issue-derived branches + action IDs, resume without duplicate PRs. 6h05m unattended run, 13 cycles, 5:53–11:58 PM IST Dec 18: timestamped logs in [`runs/`](runs/). |
-| Tools together (20) | Official best pattern: Omega agents hand every code change to Tirion; nothing merges until SonarQube passes it. Verifier polls the Sonar PR gate by PR number and reports honestly: "ready for a human to merge; issue closes on merge." |
-| Real team would leave it running (20) | Safe-issue filter (effort ≤30 min, safe rule classes only, tests required for regex simplification), security/vulnerability findings report-only, every skip logged with a reason, max 2 fixes/cycle, never auto-merges, PR babysitter re-verifies open PRs each cycle. |
-| Demo / morning report | Honest morning report (failures included, max 3 human actions): [`reports/morning-report.md`](reports/morning-report.md) · [`reports/morning-report.html`](reports/morning-report.html). Pull-the-plug proof, no network/token needed: `npm run demo:plug-test` → PASS (resumed, no repeated work, no duplicate PR). Tests: `npm test` (15/15). |
+Every team has a SonarQube backlog of small, safe issues: unused variables, duplicated literals, regex that can be simplified. Nobody fixes them in the daytime because each one costs a context switch. Letting an AI fix them unsupervised is just as bad: it can quietly break behavior, touch security code, or merge something no one reviewed.
 
-**What went wrong, said plainly:** first cycles failed (Tirion "incomplete",
-zero PRs — root cause: target clone missing `node_modules`); the laptop slept
-at 2:48 PM and that segment was discarded, not padded; a queue bug starved new
-issues and was fixed with a regression test. Full record in the morning report.
+This crew takes that backlog overnight under strict rules:
 
-## Requirements and setup
+- SonarQube decides **what** gets fixed. Only Sonar's own open issues are used, filtered to safe rule classes with an effort of 30 minutes or less.
+- Tirion does the **coding**. One narrow headless task per issue, on its own branch.
+- SonarQube decides **whether it is done**. A fix is ready only when tests pass, the Sonar PR gate is `OK`, and there are zero new issues.
+- A human keeps the merge button. The crew never merges, and security findings are report-only.
 
-- Node.js 22.18+ (Omega's published runtime and its stores require this range).
-- Git available and authenticated for the target repository's origin.
-- A target repo connected to SonarQube Cloud, the Tirion CLI on PATH. Public SonarQube Cloud projects work without a token; private projects require a token with project read access.
+## Judge path: where each criterion is proven
+
+| Criterion | What we claim | Evidence you can click |
+|---|---|---|
+| **Tirion + SonarQube (25)** | Tirion is the only code-writing worker at runtime. Sonar picks the issues and is the only acceptance gate. | Fixer spawns `tirion --mode build … --prompt <exact issue>` ([src/agents.js](src/agents.js)). PRs [#1](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/1), [#2](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/2), [#3](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/3) and [#4](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/4) were opened by the crew. Each has Sonar PR gate `OK` and zero new issues, and all four are merged. Main gate `OK`, 0 open issues: [SonarQube Cloud project](https://sonarcloud.io/project/overview?id=amanrane28coder_sonar-gatekeeper-night-crew). |
+| **Omega (25)** | Omega defines the crew's five roles. Durable cycles resume without repeating work. | `createOmega` registers Scout, Fixer, Verifier/Reporter, Triage-wording and Report-drafting ([src/agents.js](src/agents.js)). Checkpointed state, stable branches and action IDs are in [src/state.js](src/state.js) and [src/crew.js](src/crew.js). Pull-the-plug proof: `npm run demo:plug-test` resumes with no repeated work and no duplicate PR. 6h05m unattended run: [docs/evidence.md](docs/evidence.md#qualifying-unattended-run). See the [honest limits](#what-went-wrong-said-plainly) on how Omega is used. |
+| **Tools together (20)** | Sonar finds the issue, Omega's roles route it, Tirion fixes it, and Sonar verifies it. | The [architecture diagram](#architecture) below. Each cycle log shows `scout → fixer → verifier → babysitter` steps with timestamps, for example [cycle 12:23Z](runs/cycle--2026-12-18T12-23.jsonl), where PRs #3 and #4 were created and verified. |
+| **A real team would leave it running (20)** | Built to be safe when unattended. | Safe-issue filter, security findings report-only, every skip logged with a reason, at most 2 fixes per cycle, never auto-merges, open PRs re-verified every cycle, setup runs with `--ignore-scripts`. 13 cycles back to back with no human input: [docs/evidence.md](docs/evidence.md). |
+| **Morning report** | Honest handover: failures first, at most 3 human actions. | [reports/morning-report.md](reports/morning-report.md) ([HTML](reports/morning-report.html)), plus 20 per-cycle reports in [reports/](reports/). |
+| **Demo / social** | — | Demo video: **TODO: v4 upload**. Social posts: **TODO: add links after posting.** |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Sonar["SonarQube Cloud"]
+        API["Issues API + quality gate API"]
+    end
+    subgraph Crew["Omega night crew (Node.js, 30-min cycles)"]
+        S["Scout<br/>fetch issues + gate<br/>safe-class filter, rank"]
+        F["Fixer<br/>one issue → one branch"]
+        V["Verifier/Reporter<br/>tests + Sonar PR gate"]
+        B["PR babysitter<br/>re-verify open PRs"]
+        ST[("state/crew.json<br/>checkpoints<br/>runs/*.jsonl")]
+    end
+    T["Tirion CLI (headless)<br/>--mode build --access workspace"]
+    GH["GitHub<br/>night-shift/&lt;issue&gt; PRs"]
+    H["Human<br/>reads morning report<br/>presses merge"]
+
+    API -->|open issues| S
+    S -->|safe queue, max 2| F
+    S -.->|security / unsafe: report-only| R
+    F -->|exact rule, file:line| T
+    T -->|bounded diff| F
+    F -->|push + open PR, never merge| GH
+    GH --> V
+    API -->|PR gate OK + 0 new issues| V
+    V --> R["reports/ morning report"]
+    B --> API
+    S & F & V --> ST
+    R --> H
+    H -->|merge| GH
+```
+
+## How it works
+
+1. **Scout** calls `/api/issues/search` and `/api/qualitygates/project_status`. It queues only issues with Sonar effort of 30 minutes or less, in a safe rule class: unused code, dead code, naming, duplicated literals, type hints or simple complexity. `javascript:S8786` (regex simplification) qualifies only if the target has tests. Security hotspots, vulnerabilities and behavior bugs such as `S2189` are logged and skipped. The queue is ranked with gate-blocking issues first, then by effort.
+2. **Fixer** runs Tirion headless with a prompt that contains only the exact issue key, rule, `file:line` and message. No shell is involved. It uses a fresh session per attempt, `--access workspace`, network limited to GitHub and SonarCloud, and a 30-minute timeout. If Tirion reports anything other than success, the diff is kept only if it is bounded: at most 3 files, only the issue's file plus `test/`, and 12 KB or less. It must also pass the tests. Otherwise it is discarded. Fixer pushes `night-shift/<issue-key>` and opens a PR, or reuses an open one.
+3. **Verifier/Reporter** runs the tests, then polls the Sonar PR gate by PR number, retrying through HTTP 404 and `NONE` with backoff for up to 15 minutes. `READY_TO_MERGE` requires tests passing, gate `OK` and zero new issues.
+4. **Babysitter** re-checks every open Night Shift PR on every cycle.
+5. **Checkpointing**: after every step, `state/crew.json` is replaced atomically and `runs/<cycle>.jsonl` gets a timestamped entry. On restart, completed issues are skipped, and the stable branch and action ID mean an existing PR is reused, not duplicated.
+
+## What went wrong, said plainly
+
+All of this is recorded in [runs/](runs/), [reports/](reports/) and [BUILD_LOG.md](BUILD_LOG.md).
+
+- **The first cycles produced nothing.** The cycles at 13:26, 13:30 and 13:35 IST all ended in Fixer failures and zero PRs. The root cause was a target clone without `node_modules`, so tests failed inside Tirion. We added a deterministic `setup:deps` step.
+- **Tirion never reported a clean success.** All four merged fixes are logged as `tirion-incomplete-but-verified`. Tirion's own result said "incomplete", but the diff was bounded to the issue and the tests and Sonar PR gate passed. We accept fixes on that independent evidence, not on Tirion's self-report.
+- **PRs #1 and #2 predate the qualifying run.** They were opened at 14:07 IST, during a first attempt that ended when the laptop slept at about 14:48 IST. We discarded that segment and did not pad it. The 6h05m run (17:53–23:58 IST, 13 cycles) opened PRs #3 and #4 and re-verified all four PRs every cycle.
+- **A human merged the PRs right after the run.** The merges happened at 23:58–23:59 IST. PR #4 conflicted with #3 (same file), and a human resolved the conflict with a merge commit. Tests stayed at 15/15.
+- **The main gate was `ERROR` during the run.** The crew's per-cycle reports show this. Six main-gate issues were still open after the run: S5850, S6351, S2699, S8786 and two S4036 security findings, which the crew is designed not to touch. Tirion's quota was exhausted, so another AI (Muse) fixed them directly at 00:03 IST on Dec 19 ([commit 4b3953c](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/commit/4b3953c)). This is disclosed in [BUILD_LOG.md](BUILD_LOG.md). As of Dec 20, the main gate is `OK` with 0 open issues.
+- **Omega's role in the loop is limited.** Omega (`@future-agi/omega-sdk`) registers the five crew roles. In `run-once`, it runs the triage-wording agent on cycle results. Scout, Fixer and Verifier decisions are deterministic code plus the Tirion subprocess, by design: no model guesses findings or verdicts. In `watch` mode, which was used for the 6h05m run, cycles are driven by the crew loop and the Omega wording step is not called. Checkpoint durability comes from the crew's own `state/crew.json`, not Omega memory, which is in-memory.
+- **The README checker gives false negatives.** The cycle reports mark `npm install`, `npm ci` and the word "Node.js" in the README as `FAIL` because the checker reads them as scripts or paths. These are checker limitations, not broken docs.
+- **There was a queue bug.** Completed issues were sliced off before filtering, which starved new issues. It is fixed and covered by a regression test.
+
+## Run it
+
+Requirements: Node.js 22.18+, Git authenticated for the target's `origin`, the `gh` CLI, the Tirion CLI on PATH, and a target repo on SonarQube Cloud. Public projects need no token.
 
 ```sh
 npm install
-cp .env.example .env
-# Edit .env: set TARGET_REPO and SONAR_PROJECT_KEY; set SONAR_TOKEN only for private projects.
-# Optional second backlog: TARGET_REPO_2 and SONAR_PROJECT_KEY_2 (same SONAR_TOKEN).
-npm test
-npm run start
-# Scout only; no state, report, or repository changes:
-npm run dry-run
-# Long-running unattended cycles (Ctrl-C to stop):
-npm run watch
+npm test                 # 15 tests, recorded fixtures, no network, no model
+npm run demo:plug-test   # offline pull-the-plug demo, no token needed
+cp .env.example .env     # set TARGET_REPO and SONAR_PROJECT_KEY (SONAR_TOKEN only if private)
+npm run dry-run          # Scout only: prints the ranked queue and skip reasons, writes nothing
+npm run start            # one full cycle
+npm run watch            # unattended cycles every 30 min (CYCLE_INTERVAL_MS, min 60s); Ctrl-C to stop
 ```
 
-Do not commit `.env` or generated `state/`. Timestamped `runs/` logs and `reports/` (Markdown and HTML) are intentionally committable; review them for sensitive repository details before sharing. Keep credentials in a secret manager for a service deployment. Provide a clean working tree on `TARGET_BASE_BRANCH` (default `main`) with an `origin` remote. The crew refuses switching away from uncommitted changes. It creates `night-shift/<issue-key>` branches, commits only issue-specific edits, pushes them and opens (or reuses) one PR to `main`.
+The target must have a clean working tree on `TARGET_BASE_BRANCH` (default `main`). The crew refuses to switch away from uncommitted changes. Do not commit `.env` or `state/`. `runs/` and `reports/` are meant to be committed, so review them before sharing. Other options are in [.env.example](.env.example): `TEST_COMMAND`, `SETUP_COMMAND` (npm installs always get `--ignore-scripts`), `TIRION_BIN`, and a second backlog via `TARGET_REPO_2`/`SONAR_PROJECT_KEY_2`.
 
-## Team design and evidence boundary
+**Operational caveats:** A killed Tirion process is checkpointed as in-progress. On restart, issue-specific work is reused or retried. Remote side effects use stable branches and repeatable pushes, but exactly-once behavior across arbitrary outages is not guaranteed, so every attempt is logged. A Scout baseline gate is never reported as fix success; only a Verifier pass on the PR counts.
 
-- **Scout** fetches `/api/issues/search` for OPEN/CONFIRMED/REOPENED issues and `/api/qualitygates/project_status`. It queues only issues with a Sonar effort estimate of 30 minutes or less and a safe rule class (unused imports/variables, dead code, naming, duplicated literals, missing type hints, or simple complexity smells). The JavaScript `S8786` regex-simplification rule is additionally eligible only when the target repository has tests: the simplification is intended to preserve behavior, is verified by those tests, and must still pass the Sonar PR gate. `javascript:S2189` loop-invariant bugs are deliberately excluded from safe classes because they require a behavior fix; they remain report-only for crew triage. Security hotspots, vulnerabilities, over-effort, and unclassified rules are report-only/skipped with a logged reason. Safe issues rank gate-blocking first, then effort ascending; at most two are fixed per cycle.
-- Scout also checks target `README.md` `npm run`, `pnpm`, and `yarn` script claims against `package.json.scripts` and recognized documented source/config file paths against disk. These checks are deterministic and report their evidence.
-- **Fixer** invokes Tirion with `--mode build --access workspace --allow-network=github.com,api.github.com,sonarcloud.io --timeout 1800 --format result-json --session-id night-shift-<issue-key> --resume-existing --prompt <task>`, without shell interpolation. It logs `outcome.status` and exit code, and treats anything other than success/zero as failure. The task carries exact issue details. It pushes `night-shift/<issue-key>` and uses `gh` to reuse an open PR or create one; it never merges.
-- **Verifier/Reporter** runs tests and polls SonarQube's gate and issues APIs for the PR number. Tests pass, PR gate `OK`, and zero new issues means ready for a human to merge; the target issue closes on merge, not before. A post-merge check on main confirms and reports when it actually closes. It never merges.
+## AI tools used: full disclosure
 
-Dry-run performs Scout only and prints the ranked safe queue and skip reasons without writing crew state or changing the target repository. The Omega app registers Scout, Fixer, and Verifier/Reporter roles alongside triage-wording and report-drafting agents. Scout/Fixer/Verifier behavior is controlled by deterministic application code and the Tirion subprocess, not model decisions. Omega wording is pinned to the keyless `echo` model so unattended runs cannot accidentally make external strong-model calls. Strong-model coding work is delegated only through Tirion. Tests exercise parsing against recorded fixtures and do not call a model or live Sonar.
+- **Tirion**: the main build tool, and the only code-writing worker while the crew runs. Session and prompt record: [BUILD_LOG.md](BUILD_LOG.md).
+- **Omega SDK**: the agent framework for the crew's roles. The wording agents are pinned to the keyless `echo` model, so unattended runs cannot make external model calls.
+- **Muse** (Meta's AI assistant): orchestration, research and packaging. On Dec 19 at 00:03 IST, after Tirion's quota was exhausted, it directly fixed the 6 remaining main-gate issues. Disclosed in [BUILD_LOG.md](BUILD_LOG.md).
+- **Claude** (Anthropic, via Claude Code): on Dec 20 it audited this README against the judging criteria, cross-checked every claim against `runs/`, GitHub and the SonarQube API, and rewrote this README and [docs/evidence.md](docs/evidence.md). It changed no crew code, Sonar config or gate logic.
 
-## Durable runs and idempotency
+Runtime findings and verdicts come from the SonarQube API, test exit codes and gate polls, never from a model's opinion.
 
-`state/crew.json` stores each cycle's phase and issue results plus already-verified issue IDs using atomic temp-file replacement. The cycle checkpoint is saved after each agent/issue step; `runs/<cycle>.jsonl` records timestamped transitions and action IDs. Completed issues in a resumed cycle are skipped. The issue-derived branch and stable action ID make pushes repeatable; existing work and an existing open PR are reused on resume, preventing duplicate PR creation. Reports are written under `reports/`.
+## License
 
-`npm run watch` waits 30 minutes between cycles by default. Override with `CYCLE_INTERVAL_MS` (minimum 60 seconds). A stable cycle ID is based on the UTC minute, so a process restart within that minute resumes the unfinished cycle. After six hours, the process continues to poll; operational deployments should still supervise/restart the process and preserve its `CREW_HOME` directory.
-
-## Configuration
-
-See `.env.example`. Before the first test or Tirion fix in each cycle, the crew checks the target dependencies. If `node_modules` is missing, it runs `npm ci --ignore-scripts` when a lockfile exists, otherwise `npm install --ignore-scripts` when `package.json` exists. Setup runs once per cycle and is recorded as `setup:deps`; install scripts are never run. `SETUP_COMMAND` optionally overrides this automatic setup with one command or commands separated by `&&`; npm `ci`/`install` commands are forced to include `--ignore-scripts`. `TEST_COMMAND` may contain one command or multiple commands separated by `&&`; each is launched without a shell, and only a successful exit counts. Set it to your actual test suite (for example `npm test`). Avoid shell metacharacters and wrapper commands. SonarQube Cloud PR analysis must be available through the API; Verifier treats HTTP 404 and gate status NONE as not-ready, polling with backoff for up to 15 minutes before failing. The babysitter re-verifies every open Night Shift PR each cycle and updates its verdict from the current gate and issue results.
-
-## Judge reproduction and tool disclosure
-
-Run `npm run demo:plug-test` for a local-only checkpoint/restart demonstration. It simulates interruption after durable completion, resumes, and asserts one work execution and one modeled open PR; it does not contact GitHub, SonarQube, or create a real PR. `npm test` runs the suite. No SONAR_TOKEN is needed for either command.
-
-Tirion is the main build tool and the only strong-model code worker at runtime; see [BUILD_LOG.md](BUILD_LOG.md) for the session/prompt record. Other AI tool used: Muse (Meta's personal AI assistant) for orchestration, research, packaging, and — on Dec 18 night after Tirion's model quota was exhausted — direct fixes to the remaining main-gate issues, disclosed in BUILD_LOG.md. Runtime findings and verdicts are deterministic (SonarQube API, tests, gate polls), never model guesses.
-
-## Scope / operational caveats
-
-- This is a generic crew; it cannot be connected to a target project until `.env` is configured.
-- SonarCloud reports PR analysis after automatic analysis completes; the verifier polls for a gate response for up to 15 minutes. Configure automatic analysis for the target repository.
-- A killed Tirion process is checkpointed as in-progress. On restart, an existing issue-specific change is reused; if no changes were written, the task can be retried. External VCS updates use stable branches and repeatable pushes; no side-effect can guarantee exactly-once behavior across arbitrary remote outages, so logs record each attempt.
-- The crew does not claim overall gate success from a Scout baseline gate. Only a verifier pass for the relevant branch is a fix acceptance.
+[MIT](LICENSE)
