@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { FileWorkflowRunStore } from '@future-agi/omega-core';
 import { createWordingAgents } from './agents.js';
 import { ensureCrewDirs, logStep } from './state.js';
+import { CREW_WORKFLOW } from './omega-handoffs.js';
 
 // Real Omega AgentWorkflowRunner execution (via app.runWorkflow) of the crew
 // graph Scout -> Fixer -> Verifier -> Reporter. Agent steps are keyless
@@ -10,23 +11,11 @@ import { ensureCrewDirs, logStep } from './state.js';
 // runner checkpoint is persisted to Omega's FileWorkflowRunStore, so the
 // durable record is written by the runner, not hand-assembled.
 export const CREW_RUNNER_WORKFLOW = {
+  ...CREW_WORKFLOW,
   id: 'sonar-gatekeeper-night-crew-runner',
-  name: 'Sonar Gatekeeper Night Crew (runner)',
   version: '2',
   description: 'Omega workflow runner drives Scout/Fixer/Verifier/Reporter handoffs over deterministic Sonar/Tirion facts.',
-  entryNodeIds: ['scout'],
-  outputNodeId: 'reporter',
-  nodes: [
-    { id: 'scout', kind: 'agent', label: 'Scout', config: { agentId: 'scout' } },
-    { id: 'fixer', kind: 'agent', label: 'Fixer (Tirion worker)', config: { agentId: 'fixer' } },
-    { id: 'verifier', kind: 'agent', label: 'Verifier', config: { agentId: 'verifier-reporter' } },
-    { id: 'reporter', kind: 'agent', label: 'Reporter', config: { agentId: 'report-drafting' } }
-  ],
-  edges: [
-    { id: 'scout-fixer', source: 'scout', target: 'fixer' },
-    { id: 'fixer-verifier', source: 'fixer', target: 'verifier' },
-    { id: 'verifier-reporter', source: 'verifier', target: 'reporter' }
-  ]
+  nodes: CREW_WORKFLOW.nodes.map((node) => node.id === 'reporter' ? { ...node, config: { agentId: 'report-drafting' } } : node)
 };
 
 export async function runCrewWorkflow(root, cycle, facts) {
