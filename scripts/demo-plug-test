@@ -154,7 +154,7 @@ console.log(JSON.stringify({ cycleId: cycle.id, phase: cycle.phase, results: cyc
   if (prCount !== 1) throw new Error(`duplicate PR: registry holds ${prCount} PRs`);
   if (verdict !== 'READY_TO_MERGE') throw new Error(`expected READY_TO_MERGE after restart, got ${verdict}`);
   if (!logs.includes('resume-existing-work')) throw new Error('restart did not log resume-existing-work');
-  if (!logs.includes('omega:report-drafting')) throw new Error('Omega report-drafting step not logged');
+  if (!logs.includes('omega:handoff:scout->fixer')) throw new Error('Omega durable handoff not logged'); if (!logs.includes('omega:report-drafting')) throw new Error('Omega report-drafting step not logged');
   console.log(`PASS pull-the-plug: real runCycle SIGKILLed mid-Fixer, restarted, resumed existing work; Tirion executions=${tirionExecutions}, PRs in registry=${prCount}, verdict=${verdict}; fake Sonar/Tirion/gh, no network beyond localhost, no token`);
 } finally {
   server?.close();

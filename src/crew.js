@@ -5,6 +5,7 @@ import { scout, runTirion, issueBranch, verifier, createWordingAgents } from './
 import { ensureFixBranch, git, gh, runTests, runSetup, checkoutBase } from './git.js';
 import { checkpoint, ensureCrewDirs, logStep, readState, stableId } from './state.js';
 import { writeMorningReport } from './report.js';
+import { readOmegaHandoffs, recordOmegaHandoff } from './omega-handoffs.js';
 
 export function loadConfig(env = process.env) {
   const number = Number(env.CYCLE_INTERVAL_MS ?? 1_800_000);
@@ -153,12 +154,15 @@ export async function runCycle(config, { root = config.home } = {}) {
   const cycle = state.cycles[cycleId] ?? { id: cycleId, startedAt: new Date().toISOString(), baseBranch: config.baseBranch, failures: [], results: {} };
   state.cycles[cycleId] = cycle;
   if (cycle.phase === 'complete') return cycle;
+  const priorHandoffs = await readOmegaHandoffs(root, cycle.id).catch(() => ({ handoffs: [], completedNodeIds: [] }));
+  if (priorHandoffs.handoffs.length) logStep(root, cycle.id, 'omega:resume', { handoffs: priorHandoffs.handoffs.length, completedNodeIds: priorHandoffs.completedNodeIds });
   checkpoint(root, state, cycle, 'scout:started');
   try {
     const snapshot = await scout(config);
     cycle.snapshot = snapshot;
     state.issues ??= {};
     checkpoint(root, state, cycle, 'scout:complete', { issueCount: snapshot.issues.length, gate: snapshot.gate.status });
+    await recordOmegaHandoff(root, cycle, 'scout', 'fixer', { queuedIssues: snapshot.issues.length, skipped: snapshot.skipped?.length ?? 0, gate: snapshot.gate.status });
     for (const skipped of snapshot.skipped ?? []) logStep(root, cycle.id, `scout:skipped:${skipped.issue.key}`, { issue: skipped.issue.key, reason: skipped.reason });
     let setupDone = false;
     const setupDependencies = async () => {
@@ -199,13 +203,15 @@ export async function runCycle(config, { root = config.home } = {}) {
         if (cycle.results[issue.key]?.verdict === 'READY_TO_MERGE' || state.issues[issue.key]?.verdict === 'READY_TO_MERGE') continue;
       }
       if (state.issues[issue.key]?.verdict === 'READY_TO_MERGE') continue;
-      try { await setupDependencies(); await executeIssue(config, root, state, cycle, issue); }
+      try { await setupDependencies(); await executeIssue(config, root, state, cycle, issue); await recordOmegaHandoff(root, cycle, 'fixer', 'verifier', { issue: issue.key, verdict: cycle.results[issue.key]?.verdict ?? null, pullRequest: cycle.results[issue.key]?.pullRequest ?? null }); }
       catch (error) {
         cycle.failures.push({ issue: issue.key, error: error.message });
         checkpoint(root, state, cycle, `fixer:${issue.key}:failed`, { failures: cycle.failures });
       }
     }
+    await recordOmegaHandoff(root, cycle, 'verifier', 'reporter', { failures: cycle.failures.length, results: Object.fromEntries(Object.entries(cycle.results ?? {}).map(([k, v]) => [k, v.verdict ?? null])) });
     await runOmegaWording(config, root, cycle);
+    await recordOmegaHandoff(root, cycle, 'reporter', 'complete', { failures: cycle.failures.length });
     const reportPath = writeMorningReport(root, cycle);
     checkpoint(root, state, cycle, 'complete', { reportPath });
     return cycle;
