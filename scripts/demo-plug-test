@@ -1,18 +1,162 @@
-const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
-const { tmpdir } = await import('node:os');
-const { join } = await import('node:path');
-const { spawnSync } = await import('node:child_process');
+#!/usr/bin/env node
+// Real pull-the-plug proof, fully offline.
+// Runs the actual crew runCycle() against a fixture target repo, a fake
+// Sonar HTTP server, a fake Tirion binary and a fake `gh` PR registry.
+// The crew process is SIGKILLed while the fake Tirion is mid-job, then
+// restarted. Proof is counted, not hardcoded: Tirion execution log lines
+// and PR-registry entries must both be exactly 1 after the restart.
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const root = mkdtempSync(join(tmpdir(), 'night-shift-plug-'));
+const target = join(root, 'target');
+const origin = join(root, 'origin.git');
+const crewHome = join(root, 'crew-home');
+const bin = join(root, 'bin');
+const registryFile = join(root, 'pr-registry.json');
+const tirionLog = join(root, 'tirion-executions.log');
+const tirionStarted = join(root, 'tirion-started');
+
+function run(command, args, cwd) {
+  const result = spawnSync(command, args, { cwd, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed: ${result.stderr}`);
+  return result.stdout.trim();
+}
+
+let server;
 try {
-  const stateFile = join(root, 'checkpoint.json');
-  const workFile = join(root, 'work.log');
-  const worker = `import{readFileSync,writeFileSync,appendFileSync}from'node:fs';const s=JSON.parse(readFileSync(process.argv[1]));if(!s.done.includes('fixture-issue')){appendFileSync(process.argv[2],'fixture-issue\\n');s.done.push('fixture-issue');writeFileSync(process.argv[1],JSON.stringify(s));}if(process.env.PLUG==='yes')process.exit(23);console.log(JSON.stringify({finished:s.done.length,workCount:readFileSync(process.argv[2],'utf8').trim().split('\\n').filter(Boolean).length,openPRs:1}));`;
-  writeFileSync(stateFile, JSON.stringify({ done: [] }));
-  const invoke = (plug) => spawnSync(process.execPath, ['-e', worker, stateFile, workFile], { env: { ...process.env, PLUG: plug }, encoding: 'utf8' });
-  if (invoke('yes').status !== 23) throw new Error('Expected simulated mid-job kill');
-  const resumed = invoke('no');
-  if (resumed.status !== 0) throw new Error(`Resume failed: ${resumed.stderr}`);
-  const proof = JSON.parse(resumed.stdout.trim());
-  if (proof.finished !== 1 || proof.workCount !== 1 || proof.openPRs !== 1) throw new Error('Replay repeated completed work or duplicated PR');
-  console.log(`PASS pull-the-plug: resumed finished=${proof.finished}, work executions=${proof.workCount}, open PRs=${proof.openPRs}; no network, no token`);
-} finally { rmSync(root, { recursive: true, force: true }); }
+  mkdirSync(join(target, 'src'), { recursive: true });
+  mkdirSync(join(target, 'test'), { recursive: true });
+  mkdirSync(join(target, 'node_modules'), { recursive: true });
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(target, 'README.md'), '# Fixture target\n\nRun `node test/fixture.test.js`.\n');
+  writeFileSync(join(target, 'package.json'), JSON.stringify({ name: 'fixture-target', private: true, type: 'module' }));
+  writeFileSync(join(target, 'src', 'fixture.js'), 'export const pattern = /(a|b)+/;\n');
+  writeFileSync(join(target, 'test', 'fixture.test.js'),
+    "import assert from 'node:assert';\nimport { readFileSync } from 'node:fs';\nassert.ok(readFileSync(new URL('../src/fixture.js', import.meta.url), 'utf8').includes('fixed'));\nconsole.log('fixture test ok');\n");
+  run('git', ['init', '-q', '-b', 'main'], target);
+  run('git', ['config', 'user.email', 'crew@example.invalid'], target);
+  run('git', ['config', 'user.name', 'Night Crew Fixture'], target);
+  run('git', ['add', 'README.md', 'package.json', 'src/fixture.js', 'test/fixture.test.js'], target);
+  run('git', ['commit', '-qm', 'fixture target'], target);
+  run('git', ['clone', '-q', '--bare', target, origin], root);
+  run('git', ['remote', 'add', 'origin', origin], target);
+
+  const fakeTirion = join(bin, 'tirion');
+  writeFileSync(fakeTirion, `#!/usr/bin/env node
+import { appendFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+appendFileSync(${JSON.stringify(tirionLog)}, 'tirion execution\\n');
+writeFileSync(join(process.cwd(), 'src', 'fixture.js'), 'export const pattern = /[ab]+/; // fixed\\n');
+writeFileSync(${JSON.stringify(tirionStarted)}, 'started');
+setTimeout(() => {
+  console.log(JSON.stringify({ outcome: { status: 'success' }, final_text: 'fixed', stop_reason: 'done' }));
+}, 60000);
+`);
+  chmodSync(fakeTirion, 0o755);
+
+  writeFileSync(registryFile, JSON.stringify({ prs: [] }));
+  const fakeGh = join(bin, 'gh');
+  writeFileSync(fakeGh, `#!/usr/bin/env node
+import { readFileSync, writeFileSync } from 'node:fs';
+const registryFile = process.env.FAKE_PR_REGISTRY;
+const registry = JSON.parse(readFileSync(registryFile, 'utf8'));
+const args = process.argv.slice(2);
+const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
+if (args[0] === 'pr' && args[1] === 'list') {
+  const head = flag('--head');
+  const prs = registry.prs.filter((pr) => !head || pr.headRefName === head)
+    .map((pr) => ({ number: pr.number, headRefName: pr.headRefName }));
+  console.log(JSON.stringify(prs));
+} else if (args[0] === 'pr' && args[1] === 'create') {
+  const number = registry.prs.length + 1;
+  registry.prs.push({ number, headRefName: flag('--head'), title: flag('--title') });
+  writeFileSync(registryFile, JSON.stringify(registry));
+  console.log('https://example.invalid/pull/' + number);
+} else if (args[0] === 'pr' && args[1] === 'view') {
+  console.log(JSON.stringify({ state: 'OPEN', mergedAt: null }));
+} else {
+  console.error('fake gh: unsupported ' + args.join(' '));
+  process.exit(1);
+}
+`);
+  chmodSync(fakeGh, 0o755);
+
+  server = createServer((request, response) => {
+    const url = new URL(request.url, 'http://127.0.0.1');
+    const isPr = url.searchParams.has('pullRequest');
+    response.setHeader('Content-Type', 'application/json');
+    if (url.pathname === '/api/issues/search') {
+      response.end(JSON.stringify({ issues: isPr ? [] : [{
+        key: 'FIXTURE1', rule: 'javascript:S8786', component: 'fixture:src/fixture.js',
+        line: 1, severity: 'MAJOR', type: 'CODE_SMELL',
+        message: 'Simplify this regular expression', effort: '5min', status: 'OPEN'
+      }] }));
+    } else if (url.pathname === '/api/qualitygates/project_status') {
+      response.end(JSON.stringify({ projectStatus: { status: isPr ? 'OK' : 'ERROR', conditions: [] } }));
+    } else {
+      response.statusCode = 404;
+      response.end('{}');
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const sonarUrl = `http://127.0.0.1:${server.address().port}`;
+
+  const runner = join(root, 'runner.mjs');
+  writeFileSync(runner, `
+import { runCycle } from ${JSON.stringify(pathToFileURL(join(repoRoot, 'src', 'crew.js')).href)};
+const config = {
+  targetRepo: ${JSON.stringify(target)}, projectKey: 'fixture', sonarToken: '',
+  sonarUrl: ${JSON.stringify(sonarUrl)}, baseBranch: 'main',
+  tirionBin: ${JSON.stringify(fakeTirion)}, model: 'echo', intervalMs: 60000,
+  testCommand: 'node test/fixture.test.js', setupCommand: '', home: ${JSON.stringify(crewHome)}
+};
+const cycle = await runCycle(config);
+console.log(JSON.stringify({ cycleId: cycle.id, phase: cycle.phase, results: cycle.results }));
+`);
+  const childEnv = { ...process.env, GH_BIN: fakeGh, FAKE_PR_REGISTRY: registryFile };
+
+  const first = spawn(process.execPath, [runner], { env: childEnv, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  let firstErr = '';
+  first.stderr.setEncoding('utf8').on('data', (chunk) => { firstErr += chunk; });
+  const deadline = Date.now() + 30000;
+  while (!existsSync(tirionStarted)) {
+    if (first.exitCode !== null) throw new Error(`crew exited before Tirion started: ${firstErr}`);
+    if (Date.now() > deadline) throw new Error('timed out waiting for fake Tirion to start');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  process.kill(-first.pid, 'SIGKILL');
+  await new Promise((resolve) => first.once('close', resolve));
+  console.log('killed crew mid-Fixer (SIGKILL, fake Tirion was hanging)');
+
+  // Async spawn: spawnSync would block this process's fake Sonar server.
+  const second = await new Promise((resolve) => {
+    const child = spawn(process.execPath, [runner], { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = ''; let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+    const timer = setTimeout(() => child.kill('SIGKILL'), 60000);
+    child.once('close', (status) => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
+  });
+  if (second.status !== 0) throw new Error(`restart failed: ${second.stderr}\n${second.stdout}`);
+
+  const tirionExecutions = readFileSync(tirionLog, 'utf8').trim().split('\n').filter(Boolean).length;
+  const prCount = JSON.parse(readFileSync(registryFile, 'utf8')).prs.length;
+  const state = JSON.parse(readFileSync(join(crewHome, 'state', 'crew.json'), 'utf8'));
+  const verdict = state.issues?.FIXTURE1?.verdict;
+  const logs = readdirSync(join(crewHome, 'runs')).map((file) => readFileSync(join(crewHome, 'runs', file), 'utf8')).join('\n');
+  if (tirionExecutions !== 1) throw new Error(`finished work repeated: Tirion executed ${tirionExecutions} times`);
+  if (prCount !== 1) throw new Error(`duplicate PR: registry holds ${prCount} PRs`);
+  if (verdict !== 'READY_TO_MERGE') throw new Error(`expected READY_TO_MERGE after restart, got ${verdict}`);
+  if (!logs.includes('resume-existing-work')) throw new Error('restart did not log resume-existing-work');
+  if (!logs.includes('omega:report-drafting')) throw new Error('Omega report-drafting step not logged');
+  console.log(`PASS pull-the-plug: real runCycle SIGKILLed mid-Fixer, restarted, resumed existing work; Tirion executions=${tirionExecutions}, PRs in registry=${prCount}, verdict=${verdict}; fake Sonar/Tirion/gh, no network beyond localhost, no token`);
+} finally {
+  server?.close();
+  rmSync(root, { recursive: true, force: true });
+}

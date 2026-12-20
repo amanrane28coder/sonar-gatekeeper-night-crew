@@ -13,7 +13,7 @@ You slept. We worked. Here is exactly what happened — including what broke.
 1. **Scout** polled SonarQube Cloud, ranked safe issues (effort ≤30 min, safe rule classes), skipped the rest with logged reasons.
 2. **Fixer** handed one issue at a time to Tirion headless on a night-shift/* branch, opened a PR, never merged.
 3. **Verifier** reran tests and polled the Sonar PR gate; verdict READY_TO_MERGE only when tests pass + gate OK + zero new issues.
-4. **PR babysitter** re-verified open PRs every cycle. **Dependency watch** checked npm registry, report-only.
+4. **PR babysitter** re-verified open PRs every cycle.
 
 ## What went wrong (honest list)
 - First three cycles failed: Tirion exited incomplete and uncommitted changes blocked the queue. Zero PRs.

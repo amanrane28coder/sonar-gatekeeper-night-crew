@@ -8,8 +8,8 @@ function resolveTool(name, candidates) {
   for (const candidate of candidates) if (existsSync(candidate)) return candidate;
   return name;
 }
-const GIT_BIN = resolveTool('git', ['/usr/bin/git', '/opt/homebrew/bin/git', '/usr/local/bin/git']);
-const GH_BIN = resolveTool('gh', [join(homedir(), '.local/bin/gh'), '/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh']);
+const GIT_BIN = process.env.GIT_BIN ?? resolveTool('git', ['/usr/bin/git', '/opt/homebrew/bin/git', '/usr/local/bin/git']);
+const GH_BIN = process.env.GH_BIN ?? resolveTool('gh', [join(homedir(), '.local/bin/gh'), '/opt/homebrew/bin/gh', '/usr/local/bin/gh', '/usr/bin/gh']);
 
 export function git(cwd, args) {
   return new Promise((resolve, reject) => {
