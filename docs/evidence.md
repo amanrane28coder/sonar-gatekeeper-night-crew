@@ -11,8 +11,8 @@ Every number on this page comes from a file in this repo, from GitHub, or from t
 | Sonar PR gate on each PR | `OK`, zero new issues | `babysitter:<n>:ready_to_merge` entries with `"gate":"OK","zeroNewIssues":true` in every run-window log |
 | Merged by | a human, 23:58–23:59 IST Dec 18 (the crew never merges) | PR pages above |
 | Main quality gate | `OK`, 0 open issues (checked Dec 20) | [SonarQube Cloud](https://sonarcloud.io/project/overview?id=amanrane28coder_sonar-gatekeeper-night-crew) · [gate API](https://sonarcloud.io/api/qualitygates/project_status?projectKey=amanrane28coder_sonar-gatekeeper-night-crew) |
-| Tests | 15/15 pass | `npm test` ([test/](../test/)) |
-| Restart safety | PASS: resumed, 1 work execution, 1 PR | `npm run demo:plug-test` ([scripts/demo-plug-test](../scripts/demo-plug-test)) |
+| Tests | 16/16 pass (15 at qualifying run, +1 plug-test regression Dec 20) | `npm test` ([test/](../test/)) |
+| Restart safety | PASS: real `runCycle` SIGKILLed mid-Fixer, restarted, counted 1 Tirion execution and 1 PR in the fake registry | `npm run demo:plug-test` ([scripts/demo-plug-test](../scripts/demo-plug-test)) |
 | Morning report | failures listed first, 3 human actions | [morning-report.md](../reports/morning-report.md) · [HTML](../reports/morning-report.html) |
 | Demo video | **TODO: v4 upload** | — |
 

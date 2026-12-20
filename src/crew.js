@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkReadme } from './checks.js';
-import { scout, runTirion, issueBranch, verifier } from './agents.js';
+import { scout, runTirion, issueBranch, verifier, createWordingAgents } from './agents.js';
 import { ensureFixBranch, git, gh, runTests, runSetup, checkoutBase } from './git.js';
 import { checkpoint, ensureCrewDirs, logStep, readState, stableId } from './state.js';
 import { writeMorningReport } from './report.js';
@@ -134,6 +134,18 @@ async function executeIssue(config, root, state, cycle, issue) {
   }
 }
 
+export async function runOmegaWording(config, root, cycle) {
+  try {
+    const app = createWordingAgents(config.model);
+    const facts = { gate: cycle.snapshot?.gate?.status ?? null, queuedIssues: cycle.snapshot?.issues?.length ?? 0, skipped: cycle.snapshot?.skipped?.length ?? 0, failures: cycle.failures?.length ?? 0, results: Object.fromEntries(Object.entries(cycle.results ?? {}).map(([key, value]) => [key, value.verdict ?? null])) };
+    const draft = await app.run('report-drafting', JSON.stringify(facts));
+    cycle.omegaWording = { agent: 'report-drafting', content: String(draft.content ?? '').slice(0, 1000) };
+    logStep(root, cycle.id, 'omega:report-drafting', cycle.omegaWording);
+  } catch (error) {
+    logStep(root, cycle.id, 'omega:report-drafting:failed', { error: error.message });
+  }
+}
+
 export async function runCycle(config, { root = config.home } = {}) {
   ensureCrewDirs(root);
   const state = readState(root);
@@ -193,6 +205,7 @@ export async function runCycle(config, { root = config.home } = {}) {
         checkpoint(root, state, cycle, `fixer:${issue.key}:failed`, { failures: cycle.failures });
       }
     }
+    await runOmegaWording(config, root, cycle);
     const reportPath = writeMorningReport(root, cycle);
     checkpoint(root, state, cycle, 'complete', { reportPath });
     return cycle;
