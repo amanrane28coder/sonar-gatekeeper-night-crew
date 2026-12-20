@@ -16,11 +16,11 @@ You slept. We worked. Here is exactly what happened — including what broke.
 4. **PR babysitter** re-verified open PRs every cycle. **Dependency watch** checked npm registry, report-only.
 
 ## What went wrong (honest list)
-- First two cycles failed: Tirion exited incomplete and uncommitted changes blocked the queue. Zero PRs.
+- First three cycles failed: Tirion exited incomplete and uncommitted changes blocked the queue. Zero PRs.
 - Root cause found: target clone had no node_modules, so tests failed inside Tirion. Fixed with a deterministic setup step.
 - The first qualifying watch died at 2:48 PM when the laptop slept. That segment was discarded, not padded. Run restarted 5:53 PM.
 - Queue bug: completed issues were sliced before filtering, so new issues starved. Fixed, regression test added.
-- PR #4 had a merge conflict with PR #3 (same file). Resolved by human in the morning; tests stayed 15/15.
+- PR #4 had a merge conflict with PR #3 (same file). Resolved by human at 23:59 IST on Dec 18; tests stayed 15/15.
 - Tirion quota exhausted late night; final 6 main-gate issues were fixed by another AI and disclosed in BUILD_LOG.md.
 
 ## Skipped, with reasons
