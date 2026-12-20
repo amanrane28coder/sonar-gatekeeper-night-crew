@@ -2,7 +2,7 @@
 
 **Omega agents + Tirion + SonarQube Cloud, working a tech-debt backlog overnight. Nothing merges unless SonarQube passes it.**
 
-> **Demo video:** TODO: v4 upload pending. Link goes here before submission. Until then, run the offline demo yourself: `npm run demo:plug-test`.
+> **Demo video:** https://youtu.be/ig961eMGcQo (2:50, unlisted). Offline proof: `npm run demo:plug-test`.
 > **Full evidence dashboard:** [docs/evidence.md](docs/evidence.md) · **Morning report:** [reports/morning-report.md](reports/morning-report.md)
 
 ## The problem
@@ -25,7 +25,7 @@ This crew takes that backlog overnight under strict rules:
 | **Tools together (20)** | Sonar finds the issue, Omega's roles route it, Tirion fixes it, and Sonar verifies it. | The [architecture diagram](#architecture) below. Each cycle log shows `scout → fixer → verifier → babysitter` steps with timestamps, for example [cycle 12:23Z](runs/cycle--2026-12-18T12-23.jsonl), where PRs #3 and #4 were created and verified. |
 | **A real team would leave it running (20)** | Built to be safe when unattended. | Safe-issue filter, security findings report-only, every skip logged with a reason, at most 2 fixes per cycle, never auto-merges, open PRs re-verified every cycle, setup runs with `--ignore-scripts`. 13 cycles back to back with no human input: [docs/evidence.md](docs/evidence.md). |
 | **Morning report** | Honest handover: failures first, at most 3 human actions. | [reports/morning-report.md](reports/morning-report.md) ([HTML](reports/morning-report.html)), plus 20 per-cycle reports in [reports/](reports/). |
-| **Demo / social** | — | Demo video: **TODO: v4 upload**. Social posts: **TODO: add links after posting.** |
+| **Demo / social** | — | Demo video: https://youtu.be/ig961eMGcQo. Social posts: **TODO: add links after posting.** |
 
 ## Architecture
 

@@ -14,7 +14,7 @@ Every number on this page comes from a file in this repo, from GitHub, or from t
 | Tests | 16/16 pass (15 at qualifying run, +1 plug-test regression Dec 20) | `npm test` ([test/](../test/)) |
 | Restart safety | PASS: real `runCycle` SIGKILLed mid-Fixer, restarted, counted 1 Tirion execution and 1 PR in the fake registry | `npm run demo:plug-test` ([scripts/demo-plug-test](../scripts/demo-plug-test)) |
 | Morning report | failures listed first, 3 human actions | [morning-report.md](../reports/morning-report.md) · [HTML](../reports/morning-report.html) |
-| Demo video | **TODO: v4 upload** | — |
+| Demo video | https://youtu.be/ig961eMGcQo | 2:50, unlisted |
 
 ## Architecture
 
