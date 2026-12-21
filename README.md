@@ -2,7 +2,7 @@
 
 **Omega agents + Tirion + SonarQube Cloud, working a tech-debt backlog overnight. Nothing merges unless SonarQube passes it.**
 
-> **Demo video:** https://youtu.be/ig961eMGcQo (2:50, unlisted). Offline proof: `npm run demo:plug-test`.
+> **Demo video:** https://youtu.be/-xjEusr72u0 (2:49, unlisted). Offline proof: `npm run demo:plug-test`.
 > **Full evidence dashboard:** [docs/evidence.md](docs/evidence.md) · **Morning report:** [reports/morning-report.md](reports/morning-report.md)
 
 ## The problem
@@ -25,7 +25,7 @@ This crew takes that backlog overnight under strict rules:
 | **Tools together (20)** | Sonar finds the issue, Omega's roles route it, Tirion fixes it, and Sonar verifies it. | The [architecture diagram](#architecture) below. Each cycle log shows `scout → fixer → verifier → babysitter` steps with timestamps, for example [cycle 12:23Z](runs/cycle--2026-12-18T12-23.jsonl), where PRs #3 and #4 were created and verified. |
 | **A real team would leave it running (20)** | Built to be safe when unattended. | Safe-issue filter, security findings report-only, every skip logged with a reason, at most 2 fixes per cycle, never auto-merges, open PRs re-verified every cycle, setup runs with `--ignore-scripts`. 13 cycles back to back with no human input: [docs/evidence.md](docs/evidence.md). |
 | **Morning report** | Honest handover: failures first, at most 3 human actions. | [reports/morning-report.md](reports/morning-report.md) ([HTML](reports/morning-report.html)), plus 20 per-cycle reports in [reports/](reports/). |
-| **Demo / social** | — | Demo video: https://youtu.be/ig961eMGcQo. Social: X https://x.com/AmanRane96/status/2134674176581795854 |
+| **Demo / social** | — | Demo video: https://youtu.be/-xjEusr72u0. Social: X https://x.com/AmanRane96/status/2134674176581795854 |
 
 ## Architecture
 
@@ -87,7 +87,7 @@ Requirements: Node.js 22.18+, Git authenticated for the target's `origin`, the `
 
 ```sh
 npm install
-npm test                 # 16 tests, recorded fixtures, no network, no model
+npm test                 # 21 tests, recorded fixtures, no network, no model
 npm run demo:plug-test   # offline pull-the-plug demo, no token needed
 cp .env.example .env     # set TARGET_REPO and SONAR_PROJECT_KEY (SONAR_TOKEN only if private)
 npm run dry-run          # Scout only: prints the ranked queue and skip reasons, writes nothing
