@@ -27,9 +27,10 @@ You slept. We worked. Here is exactly what happened — including what broke.
 - Security hotspots/vulnerabilities (S4036): report-only overnight, fixed next morning with absolute binary paths.
 - Behaviour-changing bugs (e.g. S2189 loop-invariant): report-only for the crew, fixed as build work.
 
-## Your 3 actions
-1. Record the ≤3-minute demo (plug-test: npm run demo:plug-test).
-2. Post on X + LinkedIn tagging Sonar, Future AGI, WeMakeDevs.
-3. Submit before Dec 23, 11:59 PM IST.
+## Status update (Dec 23, 2026)
+The original morning actions are closed, recorded here so this report does not read as stale:
+1. Demo recorded and submitted: https://youtu.be/-xjEusr72u0 (2:49).
+2. X post published tagging Sonar, Future AGI, WeMakeDevs: https://x.com/AmanRane96/status/2134674176581795854. LinkedIn was skipped by choice (YouTube + X only).
+3. WeMakeDevs submission filed Dec 21, 2026, 8:31 PM IST; editable until Dec 23, 11:59 PM IST.
 
 Evidence: runs/ cycle logs with timestamps, reports/ per-cycle reports, BUILD_LOG.md.
