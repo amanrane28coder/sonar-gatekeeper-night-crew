@@ -30,7 +30,7 @@ You slept. We worked. Here is exactly what happened — including what broke.
 ## Status update (Dec 23, 2026)
 The original morning actions are closed, recorded here so this report does not read as stale:
 1. Demo recorded and submitted: https://youtu.be/-xjEusr72u0 (2:49).
-2. X post published tagging Sonar, Future AGI, WeMakeDevs: https://x.com/AmanRane96/status/2134674176581795854. LinkedIn was skipped by choice (YouTube + X only).
+2. X post published tagging Sonar, Future AGI, WeMakeDevs: https://x.com/AmanRane96/status/2135623397367521680. LinkedIn was skipped by choice (YouTube + X only).
 3. WeMakeDevs submission filed Dec 21, 2026, 8:31 PM IST; editable until Dec 23, 11:59 PM IST.
 
 Evidence: runs/ cycle logs with timestamps, reports/ per-cycle reports, BUILD_LOG.md.
