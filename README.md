@@ -1,31 +1,23 @@
 # Sonar Gatekeeper Night Crew
 
-**Omega agents + Tirion + SonarQube Cloud, working a tech-debt backlog overnight. Nothing merges unless SonarQube passes it.**
+**Wake up to tech-debt PRs already checked by SonarQube — agents fix, gate decides, you merge.**
 
-> **Demo video:** https://youtu.be/-xjEusr72u0 (2:49, unlisted). Offline proof: `npm run demo:plug-test`.
-> **Full evidence dashboard:** [docs/evidence.md](docs/evidence.md) · **Morning report:** [reports/morning-report.md](reports/morning-report.md)
+Omega agents route the work, Tirion writes the fix, SonarQube is the acceptance gate, and a human keeps the merge button. Security findings stay report-only overnight.
 
-## The problem
+**Proof in one glance:** 6h05m unattended · **13 cycles** · **4 PRs** opened and merged · Sonar main gate **Passed / OK, 0 open issues** · tests **21/21** · demo https://youtu.be/-xjEusr72u0 (2:49)
 
-Every team has a SonarQube backlog of small, safe issues: unused variables, duplicated literals, regex that can be simplified. Nobody fixes them in the daytime because each one costs a context switch. Letting an AI fix them unsupervised is just as bad: it can quietly break behavior, touch security code, or merge something no one reviewed.
+| Rubric | Proof you can click |
+|---|---|
+| Tirion + SonarQube (25) | Crew PRs [#1](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/1) [#2](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/2) [#3](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/3) [#4](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/4); [Sonar project](https://sonarcloud.io/project/overview?id=amanrane28coder_sonar-gatekeeper-night-crew); [real-integration proof](docs/real-integration-proof.md) |
+| Omega (25) | [Omega evidence](docs/omega-evidence.md): roles, durable handoffs, checkpoints, resume, local Ollama proof |
+| Tools together (20) | Sonar finds → Omega routes → Tirion fixes → Sonar verifies → human merges. Cycle logs in [runs/](runs/), dashboard in [docs/evidence.md](docs/evidence.md) |
+| Leave it running (20) | Safe-issue filter, max 2 fixes/cycle, security report-only, never auto-merge, PR babysitter, checkpointed restart; offline `npm run demo:plug-test` |
+| Morning report | [reports/morning-report.md](reports/morning-report.md) — failures first, skips explained, human actions closed |
+| Demo / social | Demo https://youtu.be/-xjEusr72u0 · X https://x.com/AmanRane96/status/2135623397367521680 |
 
-This crew takes that backlog overnight under strict rules:
+The problem is boring and expensive: small Sonar issues cost a context switch each, so they rot. Unsupervised AI is worse — it can touch security code or merge unreviewed work. This crew only takes safe, ≤30-minute Sonar issues, one Tirion branch per issue, and calls a fix ready only when tests pass, the Sonar PR gate is `OK`, and new issues are zero.
 
-- SonarQube decides **what** gets fixed. Only Sonar's own open issues are used, filtered to safe rule classes with an effort of 30 minutes or less.
-- Tirion does the **coding**. One narrow headless task per issue, on its own branch.
-- SonarQube decides **whether it is done**. A fix is ready only when tests pass, the Sonar PR gate is `OK`, and there are zero new issues.
-- A human keeps the merge button. The crew never merges, and security findings are report-only.
-
-## Judge path: where each criterion is proven
-
-| Criterion | What we claim | Evidence you can click |
-|---|---|---|
-| **Tirion + SonarQube (25)** | Tirion is the only code-writing worker at runtime. Sonar picks the issues and is the only acceptance gate. | Fixer spawns `tirion --mode build … --prompt <exact issue>` ([src/agents.js](src/agents.js)). PRs [#1](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/1), [#2](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/2), [#3](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/3) and [#4](https://github.com/amanrane28coder/sonar-gatekeeper-night-crew/pull/4) were opened by the crew. Each has Sonar PR gate `OK` and zero new issues, and all four are merged. Main gate `OK`, 0 open issues: [SonarQube Cloud project](https://sonarcloud.io/project/overview?id=amanrane28coder_sonar-gatekeeper-night-crew). |
-| **Omega (25)** | Omega defines the crew's five roles. Durable cycles resume without repeating work. | `createOmega` registers Scout, Fixer, Verifier/Reporter, Triage-wording and Report-drafting ([src/agents.js](src/agents.js)). Omega's durable `FileWorkflowRunStore` ([src/omega-handoffs.js](src/omega-handoffs.js)) persists Scout→Fixer→Verifier→Reporter handoff records and checkpoints per cycle in `state/omega-workflow-runs.json`; a restarted crew reads them back (`omega:resume` / `omega:handoff:*` log steps). Checkpointed state, stable branches and action IDs are in [src/state.js](src/state.js) and [src/crew.js](src/crew.js). Pull-the-plug proof: `npm run demo:plug-test` runs the real `runCycle` against a fake Sonar server, fake Tirion and fake `gh`, SIGKILLs the crew mid-Fixer, restarts it, and counts Tirion executions and PR-registry entries to prove no repeated work and no duplicate PR. 6h05m unattended run: [docs/evidence.md](docs/evidence.md#qualifying-unattended-run). See the [honest limits](#what-went-wrong-said-plainly) on how Omega is used. |
-| **Tools together (20)** | Sonar finds the issue, Omega's roles route it, Tirion fixes it, and Sonar verifies it. | The [architecture diagram](#architecture) below. Each cycle log shows `scout → fixer → verifier → babysitter` steps with timestamps, for example [cycle 12:23Z](runs/cycle--2026-12-18T12-23.jsonl), where PRs #3 and #4 were created and verified. |
-| **A real team would leave it running (20)** | Built to be safe when unattended. | Safe-issue filter, security findings report-only, every skip logged with a reason, at most 2 fixes per cycle, never auto-merges, open PRs re-verified every cycle, setup runs with `--ignore-scripts`. 13 cycles back to back with no human input: [docs/evidence.md](docs/evidence.md). |
-| **Morning report** | Honest handover: failures first, at most 3 human actions. | [reports/morning-report.md](reports/morning-report.md) ([HTML](reports/morning-report.html)), plus 20 per-cycle reports in [reports/](reports/). |
-| **Demo / social** | — | Demo video: https://youtu.be/-xjEusr72u0. Social: X https://x.com/AmanRane96/status/2134674176581795854 |
+Honest limits are below the evidence, not deleted: [What went wrong, said plainly](#what-went-wrong-said-plainly).
 
 ## Architecture
 

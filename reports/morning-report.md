@@ -1,7 +1,7 @@
 # Morning Report — Sonar Gatekeeper Night Crew
 ## Night of Dec 18, 2026
 
-You slept. We worked. Here is exactly what happened — including what broke.
+You slept. We worked. Coffee can wait: here is exactly what happened — wins, failures, and the stuff we refused to touch.
 
 ## Headline
 - **Unattended run: 6h 05m** (5:53 PM – 11:58 PM IST), 13 cycles, no human input.
@@ -33,4 +33,4 @@ The original morning actions are closed, recorded here so this report does not r
 2. X post published tagging Sonar, Future AGI, WeMakeDevs: https://x.com/AmanRane96/status/2135623397367521680. LinkedIn was skipped by choice (YouTube + X only).
 3. WeMakeDevs submission filed Dec 21, 2026, 8:31 PM IST; editable until Dec 23, 11:59 PM IST.
 
-Evidence: runs/ cycle logs with timestamps, reports/ per-cycle reports, BUILD_LOG.md.
+Evidence: runs/ cycle logs with timestamps, reports/ per-cycle reports, BUILD_LOG.md, docs/real-integration-proof.md, docs/omega-evidence.md. Crew motto for the night: agents fix, gate decides, you merge.
